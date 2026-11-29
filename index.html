@@ -755,15 +755,25 @@ body.doctor{overflow:hidden}
         <div class="panel">
           <h4>Estado del sistema</h4>
           <div id="sysStatus" class="ratios" style="font-size:.84rem"></div>
-          <div class="row"><button class="btn btn-ghost btn-sm" id="sysCheck" type="button">Probar conexión</button></div>
+          <div class="row"><button class="btn btn-ghost btn-sm" id="sysCheck" type="button">Probar conexión (prueba real)</button></div>
         </div>
         <div class="panel" id="localKeys">
-          <h4>API key en este dispositivo (solo modo sin servidor)</h4>
-          <p class="hint">Si ya conectaste el servidor de Google, tus keys viven allá y no necesitas esto.</p>
-          <label>Gemini API key</label><input type="password" id="keyIn" placeholder="AIza…">
-          <label>Modelo de análisis</label><input type="text" id="txtModel">
-          <label>Modelo de imagen Gemini</label><input type="text" id="imgModel">
+          <h4>Conectar la IA en 2 minutos (gratis)</h4>
+          <p class="hint">1) Entra a <b>aistudio.google.com/apikey</b> con tu cuenta de Google. 2) Toca <b>Create API key</b> y copia la clave (empieza con AIza). 3) Pégala aquí y toca Guardar. Queda guardada solo en este dispositivo.</p>
+          <label>Gemini API key</label><input type="password" id="keyIn" placeholder="AIza…" autocomplete="off">
+          <details style="margin-top:.8rem"><summary class="hint" style="cursor:pointer">Opciones avanzadas</summary>
+            <label>Modelo de análisis</label><input type="text" id="txtModel">
+            <label>Modelo de imagen Gemini (de pago)</label><input type="text" id="imgModel">
+          </details>
           <div class="row"><button class="btn btn-gold btn-sm" id="keySave" type="button">Guardar</button></div>
+        </div>
+        <div class="panel" id="serverKeys" style="display:none">
+          <h4>Conectar la IA (gratis)</h4>
+          <p class="hint">Pega tus claves aquí, una sola vez. Se guardan en tu servidor de Google (nunca en GitHub) y no se vuelven a mostrar. Déjalas vacías para no cambiarlas.</p>
+          <label>Gemini API key (análisis) · aistudio.google.com/apikey</label><input type="password" id="gemKeyS" placeholder="AIza…" autocomplete="off">
+          <label>Cloudflare Account ID (imagen antes/después, opcional)</label><input type="text" id="cfAccS" placeholder="32 letras y números" autocomplete="off">
+          <label>Cloudflare API token (imagen, opcional)</label><input type="password" id="cfTokS" placeholder="Token de Workers AI" autocomplete="off">
+          <div class="row"><button class="btn btn-gold btn-sm" id="keysSaveS" type="button">Guardar en mi servidor y probar</button></div>
         </div>
         <div class="panel">
           <h4>Respaldo</h4>

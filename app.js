@@ -885,7 +885,7 @@ async function gem(model, parts, cfg) {
   const body = { contents: [{ role: 'user', parts }], generationConfig: cfg || {} };
   if (SERVER) return (await api('gemini', { model, body }, true)).data;
   const key = localStorage.getItem('jf_key');
-  if (!key) throw new Error('Falta la API key de Gemini: conéctala en el servidor (Guía parte 4) o en Ajustes.');
+  if (!key) throw new Error('Falta la API key de Gemini. Ve a ⚙ Ajustes, pega tu clave (empieza con AIza) y toca Guardar.');
   let r; try { r = await fetch(GEM + model + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }); }
   catch (e) { throw new Error('Sin conexión con Google Gemini.'); }
   const j = await r.json().catch(() => ({}));
@@ -914,7 +914,7 @@ ${patientContext(M.patient && M.patient.datos)}
 ALERTAS YA DETECTADAS POR REGLAS: ${M.alerts.map(a => a.txt).join(' | ') || 'ninguna'}
 
 LINEAMIENTOS OBLIGATORIOS:
-1. Mide la estructura facial: divide la cara en TERCIOS (trichion–glabela–subnasal–mentón) para simetría vertical y en QUINTOS para simetría horizontal; evalúa la LÍNEA MEDIA.
+1. Mide la estructura facial: divide la cara en TERCIOS (trichion–glabela–subnasal–mentón) para simetría vertical; evalúa la LÍNEA MEDIA. Para la simetría HORIZONTAL aplica los QUINTOS FACIALES sobre la foto FRONTAL: el ancho de la cara (de borde lateral a borde lateral a la altura de los ojos) se divide en 5 anchos de ~20% cada uno: 1º lateral derecho (borde de la cara a exocanto), 2º ocular derecho (exocanto a endocanto), 3º central (endocanto a endocanto, comparado con el ancho nasal en las alas), 4º ocular izquierdo y 5º lateral izquierdo. Reporta cada quinto en %, la simetría horizontal (hemicara menor / mayor respecto a la línea media, en %), qué hemicara es dominante, si el ancho nasal coincide con la distancia intercantal, y qué implica para el tratamiento (p. ej. asimetría de volumen malar o mandibular, mentón desviado). Derecha e izquierda son del PACIENTE (el lado derecho del paciente queda a la izquierda de la imagen). Si la foto no es frontal neutra, dilo en lugar de inventar valores.
 2. Si hay foto de PERFIL: evalúa ángulos faciales (nasofrontal, nasolabial, mentocervical, cervicomental), línea E de Ricketts y proyección de mentón respecto al labio inferior. Si no hay perfil, indícalo y no inventes valores.
 3. Marca ZONAS DE PELIGRO para TOXINA BOTULÍNICA (p. ej. 1 cm sobre el reborde orbitario por ptosis palpebral, porción lateral de frente baja por ptosis de ceja, cigomático mayor, depresor del ángulo de la boca/orbicular, risorio/masetero anterior, platisma profundo) y para ÁCIDO HIALURÓNICO (arteria supratroclear/supraorbitaria en glabela, dorsal nasal y angular en nariz, angular/facial en surco nasogeniano, infraorbitaria, temporal superficial, labiales superior/inferior, mentoniana). Da coordenadas aproximadas sobre la foto FRONTAL.
 4. Evalúa la piel: fototipo FITZPATRICK (I–VI) con justificación; grado de DAÑO SOLAR con escala de GLOGAU (I–IV); textura, pigmentación, componente vascular, poros, arrugas (dinámicas/estáticas y grado 0–3 por zona).
@@ -931,7 +931,7 @@ Coordenadas: x e y de 0 a 1000 relativos a la foto FRONTAL (x=0 borde izquierdo 
 Responde SOLO un JSON válido en español con esta forma exacta:
 {"resumen":"impresión diagnóstica global (4-6 líneas)","calidad_foto":"adecuada o qué falta",
 "tercios":{"superior":"% aprox","medio":"% aprox","inferior":"% aprox","interpretacion":""},
-"quintos":{"descripcion":"","interpretacion":""},"linea_media":"",
+"quintos":{"q1_lateral_der":"% aprox","q2_ocular_der":"% aprox","q3_central":"% aprox","q4_ocular_izq":"% aprox","q5_lateral_izq":"% aprox","simetria_horizontal":"% aprox (hemicara menor/mayor)","hemicara_dominante":"derecha|izquierda|simétrica","ancho_nasal_vs_intercantal":"","descripcion":"","interpretacion":"","implicaciones_tratamiento":""},"linea_media":"",
 "perfil":{"evaluado":false,"nasofrontal":"","nasolabial":"","mentocervical":"","linea_e":"","proyeccion_menton":"","interpretacion":""},
 "canones":[{"canon":"","resultado":"cumple|no cumple|no evaluable","comentario":""}],
 "piel":{"fitzpatrick":"","fitzpatrick_justificacion":"","glogau":"","glogau_justificacion":"","dano_solar":"","textura":"","pigmentacion":"","vascular":"","arrugas":[{"zona":"","tipo":"dinámica|estática","grado":"0-3"}]},
@@ -939,7 +939,7 @@ Responde SOLO un JSON válido en español con esta forma exacta:
 "interrogatorio_dirigido":[""],
 "volumen":{"perdida":false,"zonas":[""],"recomendacion":""},
 "zonas_peligro":[{"nombre":"","tipo":"toxina|ah","x":0,"y":0,"precaucion":""}],
-"landmarks":{"trichion":{"x":0,"y":0},"glabela":{"x":0,"y":0},"subnasal":{"x":0,"y":0},"menton":{"x":0,"y":0},"cara_der":{"x":0,"y":0},"exocanto_der":{"x":0,"y":0},"endocanto_der":{"x":0,"y":0},"endocanto_izq":{"x":0,"y":0},"exocanto_izq":{"x":0,"y":0},"cara_izq":{"x":0,"y":0}},
+"landmarks":{"trichion":{"x":0,"y":0},"glabela":{"x":0,"y":0},"subnasal":{"x":0,"y":0},"menton":{"x":0,"y":0},"cara_der":{"x":0,"y":0},"exocanto_der":{"x":0,"y":0},"endocanto_der":{"x":0,"y":0},"endocanto_izq":{"x":0,"y":0},"exocanto_izq":{"x":0,"y":0},"cara_izq":{"x":0,"y":0},"ala_der":{"x":0,"y":0},"ala_izq":{"x":0,"y":0}},
 "advertencias":[""],"expectativa":"","producto_evaluacion":"",
 "protocolo":[{"orden":1,"tercio":"superior|medio|inferior|cuello|piel","procedimiento":"","detalle":""}],
 "sugerencias":[{"id":"","why":""}],"sesiones":"","preguntas_al_medico":[""]}`;
@@ -948,7 +948,7 @@ async function analyze(t, o) {
   const parts = [{ text: '' }], list = [];
   [['frontal', 'FRONTAL'], ['perfil', 'PERFIL LATERAL'], ['oblicua', 'OBLICUA 3/4']].forEach(([k, lab]) => { if (M.photos[k]) { parts.push(img64(M.photos[k])); list.push(lab); } });
   parts[0].text = analysisPrompt(t, o, list);
-  const j = await gem(textModel(), parts, { responseMimeType: 'application/json' });
+  const j = await gem(textModel(), parts, { responseMimeType: 'application/json', temperature: 0.2 });
   return parseJSON(gemText(j));
 }
 
@@ -1038,7 +1038,7 @@ function renderReport() {
   $('report').innerHTML = `${a.resumen ? `<p>${esc(a.resumen)}</p>` : ''}${a.calidad_foto ? `<p class="hint">Foto: ${esc(a.calidad_foto)}</p>` : ''}
    ${kv.length ? `<div class="kv" style="margin-top:.8rem">${kv.map(([k, x]) => `<div><small>${esc(k)}</small><b>${esc(x)}</b></div>`).join('')}</div>` : ''}
    <h5>Tercios · simetría vertical</h5><p>${esc(te.interpretacion || '—')}</p>
-   <h5>Quintos · simetría horizontal</h5><p>${esc([qu.descripcion, qu.interpretacion].filter(Boolean).join(' ') || '—')}</p>
+   <h5>Quintos faciales · simetría horizontal</h5><div id="quintosBox">${quintosBlock()}</div>
    <h5>Línea media</h5><p>${esc(a.linea_media || '—')}</p>
    <h5>Perfil y ángulos faciales</h5>${pf.evaluado === false && !pf.nasolabial ? `<p class="hint">${esc(pf.interpretacion || 'Sin foto de perfil: no evaluable.')}</p>` : `<table><tr><th>Nasofrontal</th><th>Nasolabial</th><th>Mentocervical</th></tr><tr><td>${esc(pf.nasofrontal || '—')}</td><td>${esc(pf.nasolabial || '—')}</td><td>${esc(pf.mentocervical || '—')}</td></tr></table><p>Línea E: ${esc(pf.linea_e || '—')} · Mentón: ${esc(pf.proyeccion_menton || '—')}</p><p>${esc(pf.interpretacion || '')}</p>`}
    <h5>Cánones de belleza</h5>${arr(a.canones).length ? `<table>${arr(a.canones).map(c => `<tr><td>${esc(c.canon)}</td><td style="white-space:nowrap;color:${/no cumple/i.test(c.resultado) ? '#ff9aa6' : /cumple/i.test(c.resultado) ? '#7ef0a8' : 'var(--muted)'}">${esc(c.resultado)}</td><td class="hint">${esc(c.comentario || '')}</td></tr>`).join('')}</table>` : '<p class="hint">—</p>'}
@@ -1053,6 +1053,29 @@ function renderReport() {
    <h5>Producto y cantidad</h5><p>${esc(a.producto_evaluacion || '—')}</p>
    ${arr(a.preguntas_al_medico).filter(Boolean).length ? `<h5>Preguntas para ti</h5>${li(a.preguntas_al_medico)}` : ''}
    <p class="hint" style="margin-top:1rem">Herramienta de apoyo. No sustituye el juicio clínico ni la exploración física.</p>`;
+}
+
+/* ---------- quintos faciales: simetría horizontal ---------- */
+function quintosBlock() {
+  const qu = (M.analysis && M.analysis.quintos) || {}, m = M.medidas;
+  const names = ['1º Lateral der.', '2º Ocular der.', '3º Central', '4º Ocular izq.', '5º Lateral izq.'];
+  const ai = [qu.q1_lateral_der, qu.q2_ocular_der, qu.q3_central, qu.q4_ocular_izq, qu.q5_lateral_izq];
+  const col = (x, ideal) => Math.abs(x - ideal) > ideal * .12 ? '#ff9aa6' : '#7ef0a8';
+  const ratio = (x, y) => (x > 0 && y > 0) ? +(Math.min(x, y) / Math.max(x, y) * 100).toFixed(0) : null;
+  let rows = '', extra = '';
+  if (m && m.quintos && m.quintos.length === 5) {
+    rows = names.map((n, i) => `<tr><td>${n}</td><td style="color:${col(m.quintos[i], 20)}">${m.quintos[i].toFixed(1)}%</td><td>20%</td><td class="hint">${esc(ai[i] || '—')}</td></tr>`).join('');
+    const q = m.quintos, lat = ratio(q[0], q[4]), ocu = ratio(q[1], q[3]);
+    const ocuMed = (q[1] + q[3]) / 2, cen = ratio(q[2], ocuMed);
+    const lm = (M.analysis && M.analysis.landmarks) || {}, ax = k => { const p = lm[k], n = p && Number(p.x); return n > 0 && n < 1000 ? n / 10 : null; };
+    const aD = ax('ala_der'), aI = ax('ala_izq'); let nas = '';
+    if (aD !== null && aI !== null && m.central > 0) { const nr = Math.abs(aI - aD) / m.central; nas = `<li>Ancho nasal / distancia intercantal: <b style="color:${Math.abs(nr - 1) > .12 ? '#ff9aa6' : '#7ef0a8'}">${nr.toFixed(2)}</b> (ideal ≈ 1.00)</li>`; }
+    extra = `<ul>${m.simetria !== null ? `<li>Simetría horizontal (hemicara menor / mayor): <b>${m.simetria}%</b></li>` : ''}${lat !== null ? `<li>Quintos laterales (1º vs 5º): <b>${lat}%</b> de igualdad</li>` : ''}${ocu !== null ? `<li>Quintos oculares (2º vs 4º): <b>${ocu}%</b> de igualdad</li>` : ''}${cen !== null ? `<li>Central vs. ocular medio: <b>${cen}%</b> de igualdad</li>` : ''}${nas}</ul>`;
+  } else {
+    rows = names.map((n, i) => `<tr><td>${n}</td><td>—</td><td>20%</td><td class="hint">${esc(ai[i] || '—')}</td></tr>`).join('');
+  }
+  const txt = [qu.simetria_horizontal ? 'Simetría horizontal estimada por IA: ' + qu.simetria_horizontal + '.' : '', qu.hemicara_dominante ? 'Hemicara dominante: ' + qu.hemicara_dominante + '.' : '', qu.ancho_nasal_vs_intercantal ? 'Ancho nasal vs. intercantal: ' + qu.ancho_nasal_vs_intercantal + '.' : '', qu.descripcion, qu.interpretacion].filter(Boolean).join(' ');
+  return `<table><tr><th>Quinto</th><th>Medido</th><th>Ideal</th><th>Estimación IA</th></tr>${rows}</table>${extra}<p>${esc(txt || '—')}</p>${qu.implicaciones_tratamiento ? `<p><b>Implicación para el tratamiento:</b> ${esc(qu.implicaciones_tratamiento)}</p>` : ''}<p class="hint">Medido = líneas del visor (arrástralas para corregirlas y las cifras se actualizan). Referencia orientativa; confirma con tu exploración.</p>`;
 }
 function renderPlan() {
   const o = opts(), main = byId(o.id), a = M.analysis || {};
@@ -1120,10 +1143,11 @@ function renderRatios() {
   const qui = [0, 1, 2, 3, 4].map(i => W > 0 ? (vs[i + 1] - vs[i]) / W * 100 : 0);
   const mid = (vs[2] + vs[3]) / 2, left = mid - vs[0], right = vs[5] - mid;
   const dev = (x, ideal) => { const d = x - ideal; return `${x.toFixed(1)}% <span style="color:${Math.abs(d) > ideal * .12 ? '#ff9aa6' : '#7ef0a8'}">(${d >= 0 ? '+' : ''}${d.toFixed(1)})</span>`; };
-  M.medidas = { tercios: ter.map(x => +x.toFixed(1)), quintos: qui.map(x => +x.toFixed(1)), simetria: left > 0 && right > 0 ? +(Math.min(left, right) / Math.max(left, right) * 100).toFixed(1) : null };
+  M.medidas = { ancho: +W.toFixed(2), central: +(vs[3] - vs[2]).toFixed(2), tercios: ter.map(x => +x.toFixed(1)), quintos: qui.map(x => +x.toFixed(1)), simetria: left > 0 && right > 0 ? +(Math.min(left, right) / Math.max(left, right) * 100).toFixed(1) : null };
   $('ratios').innerHTML = `<div><b>Tercios</b> (ideal 33.3%): superior ${dev(ter[0], 33.3)} · medio ${dev(ter[1], 33.3)} · inferior ${dev(ter[2], 33.3)}</div>
    <div><b>Quintos</b> (ideal 20%): ${qui.map((q, i) => `${i + 1}º ${dev(q, 20)}`).join(' · ')}</div>
    <div><b>Simetría horizontal</b> (hemicara menor/mayor): ${M.medidas.simetria !== null ? M.medidas.simetria + '%' : '—'}${M.analysis && M.analysis.landmarks ? ' · líneas colocadas por IA, ajústalas si es necesario' : ' · coloca las líneas manualmente'}</div>`;
+  const qb = $('quintosBox'); if (qb) qb.innerHTML = quintosBlock();
 }
 let drag = null;
 on($('ov'), 'pointerdown', e => {
@@ -1206,17 +1230,36 @@ on($('printVisit'), 'click', () => {
 });
 
 /* ---------- ajustes ---------- */
-async function renderStatus() {
+async function renderStatus(ev) {
+  const test = !!(ev && ev.type === 'click');
   const box = $('sysStatus'); const lines = [`<div><b>Modo:</b> ${SERVER ? 'Servidor de Google conectado (agenda y expedientes en la nube)' : 'Dispositivo (sin servidor)'}</div>`];
-  $('localKeys').style.display = SERVER ? 'none' : '';
+  $('localKeys').style.display = SERVER ? 'none' : ''; $('serverKeys').style.display = SERVER ? '' : 'none';
+  const ok = t => `<span style="color:#7ef0a8">${t}</span>`, bad = t => `<span style="color:#ff9aa6">${t}</span>`;
   if (SERVER) {
-    box.innerHTML = lines.join('') + '<div>Comprobando servidor…</div>';
-    try { const s = await api('status', {}, true); lines.push(`<div><b>Hoja:</b> ${esc(s.hoja)}</div>`, `<div><b>Gemini (análisis gratis):</b> ${s.gemini ? '✓ configurado' : '✗ falta GEMINI_API_KEY (Guía parte 4)'}</div>`, `<div><b>Cloudflare (imagen gratis):</b> ${s.cloudflare ? '✓ configurado' : '✗ faltan CF_ACCOUNT_ID y CF_API_TOKEN (Guía parte 5)'}</div>`, `<div><b>Horario:</b> ${esc(s.config.slots[0])} a ${esc(C.HORA_FIN)}:00 · ${s.config.slots.length} citas por día</div>`); }
-    catch (e) { lines.push(`<div style="color:#ff9aa6">✗ ${esc(e.message)}</div>`); }
-  } else lines.push(`<div><b>Gemini en este dispositivo:</b> ${localStorage.getItem('jf_key') ? '✓ guardada' : '✗ sin key'}</div>`, '<div>Imagen gratis (Cloudflare) requiere el servidor de Google.</div>');
+    box.innerHTML = lines.join('') + `<div>${test ? 'Probando Gemini y Cloudflare…' : 'Comprobando servidor…'}</div>`;
+    try {
+      const s = await api('status', test ? { test: true, model: textModel() } : {}, true);
+      const g = !s.gemini ? bad('✗ falta la clave: pégala abajo en “Conectar la IA”') : s.geminiTest === 'ok' ? ok('✓ conectada y responde') : s.geminiTest === 'error' ? bad('✗ ' + esc(s.geminiError)) : ok('✓ guardada') + ' (toca “Probar conexión” para una prueba real)';
+      const c = !s.cloudflare ? bad('✗ opcional: pega Account ID y token abajo para la imagen gratis') : s.cfTest === 'ok' ? ok('✓ token válido') : s.cfTest === 'error' ? bad('✗ ' + esc(s.cfError)) : ok('✓ guardada') + ' (toca “Probar conexión” para verificarla)';
+      lines.push(`<div><b>Hoja:</b> ${esc(s.hoja)}</div>`, `<div><b>Gemini (análisis gratis):</b> ${g}</div>`, `<div><b>Cloudflare (imagen gratis):</b> ${c}</div>`, `<div><b>Horario:</b> ${esc(s.config.slots[0])} a ${esc(C.HORA_FIN)}:00 · ${s.config.slots.length} citas por día</div>`);
+    } catch (e) { lines.push(`<div style="color:#ff9aa6">✗ ${esc(e.message)}</div>`); }
+  } else {
+    const has = !!localStorage.getItem('jf_key');
+    let g = has ? ok('✓ guardada en este dispositivo') : bad('✗ sin key: pégala abajo y toca Guardar');
+    if (test && has) { box.innerHTML = lines.join('') + '<div>Probando Gemini…</div>'; try { await gem(textModel(), [{ text: 'Responde solo: ok' }], { maxOutputTokens: 20 }); g = ok('✓ conectada y responde'); } catch (e) { g = bad('✗ ' + esc(e.message)); } }
+    lines.push(`<div><b>Gemini en este dispositivo:</b> ${g}</div>`, '<div>Imagen gratis (Cloudflare) y agenda compartida requieren el servidor de Google.</div>');
+  }
   box.innerHTML = lines.join('');
 }
 on($('sysCheck'), 'click', renderStatus);
+on($('keysSaveS'), 'click', async () => {
+  const gemini = $('gemKeyS').value.trim(), cfAccount = $('cfAccS').value.trim(), cfToken = $('cfTokS').value.trim();
+  if (!gemini && !cfAccount && !cfToken) return toast('Pega al menos una clave.', true);
+  $('keysSaveS').disabled = true;
+  try { await api('setKeys', { gemini, cfAccount, cfToken }, true); $('gemKeyS').value = $('cfAccS').value = $('cfTokS').value = ''; toast('Guardado en tu servidor ✓'); await renderStatus({ type: 'click' }); }
+  catch (e) { toast(e.message, true); }
+  finally { $('keysSaveS').disabled = false; }
+});
 on($('keySave'), 'click', () => { localStorage.setItem('jf_key', $('keyIn').value.trim()); localStorage.setItem('jf_txt', $('txtModel').value.trim() || C.MODELO_TEXTO); localStorage.setItem('jf_img', $('imgModel').value.trim() || C.MODELO_IMAGEN_GEMINI); toast('Guardado en este dispositivo ✓'); renderStatus(); });
 on($('bkExport'), 'click', async () => {
   const data = { app: 'drjavierflores', fecha: new Date().toISOString() }; for (const k of ['patients', 'visits', 'appts', 'blocks']) data[k] = (await KV.get(k)) || [];
