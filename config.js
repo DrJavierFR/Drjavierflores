@@ -9,7 +9,7 @@
 window.JF_CONFIG = {
   // Pega aquí la URL de tu servidor de Google (termina en /exec).
   // Sin ella, el sitio público funciona, pero el Acceso Médico queda desactivado.
-  API_URL: "",
+  API_URL: "https://script.google.com/macros/s/AKfycbwy_F4_crIWwJAl5l-DA7-vM3IOzIfCGew2UflfALD-bBp-SPFfK4xKnOhjxNBu3vC7Bw/exec",
 
   WHATSAPP: "525640100596",          // 52 + 10 dígitos, sin espacios
   TELEFONO_VISIBLE: "56 4010 0596",
