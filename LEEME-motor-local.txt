@@ -1,0 +1,3 @@
+Esta carpeta contiene MediaPipe Tasks Vision 0.10.14 (Google, licencia Apache-2.0) y el modelo
+"face_landmarker". Es el motor que detecta el rostro dentro del navegador para la modelación local.
+No edites ni renombres estos archivos. https://www.apache.org/licenses/LICENSE-2.0

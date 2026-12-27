@@ -6,12 +6,16 @@
 'use strict';
 
 const C = Object.assign({
-  API_URL: '', DOCTOR_PASSWORD_HASH: '', WHATSAPP: '525640100596', TELEFONO_VISIBLE: '56 4010 0596',
-  INSTAGRAM: 'https://www.instagram.com/dr_javierflores/', INSTAGRAM_USUARIO: '@dr_javierflores',
-  DIAS_LABORALES: [1, 2, 3, 4, 5, 6], HORA_INICIO: 8, HORA_FIN: 18, MINUTOS_POR_CITA: 60, DIAS_ADELANTE: 90,
-  MODELO_TEXTO: 'gemini-flash-latest', MODELO_IMAGEN_GEMINI: 'gemini-3.1-flash-image'
+  API_URL: '', WHATSAPP: '525640100596', TELEFONO_VISIBLE: '56 4010 0596', AGENDA_EN_LINEA: true,
+  DIAS_LABORALES: [1, 2, 3, 4, 5, 6], HORA_INICIO: 9, HORA_FIN: 16, MINUTOS_POR_CITA: 60, DIAS_ADELANTE: 90
 }, window.JF_CONFIG || {});
-const API_URL = String(C.API_URL || '').trim();
+/* El servidor solo puede ser tu Google Apps Script (https) — evita que la página hable con otro sitio. */
+const API_URL = (() => {
+  const u = String(C.API_URL || '').trim(); if (!u) return '';
+  if (/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(u)) return u;
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && u.charAt(0) === '/') return u;   // solo pruebas locales
+  console.warn('API_URL no es una dirección válida de Google Apps Script; se ignora.'); return '';
+})();
 const SERVER = !!API_URL;
 const TZ = 'America/Mexico_City';
 
@@ -19,7 +23,6 @@ const TZ = 'America/Mexico_City';
 const $ = id => document.getElementById(id);
 const $$ = (s, r) => Array.from((r || document).querySelectorAll(s));
 const esc = s => String(s === undefined || s === null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const fmt = n => '$' + Number(n || 0).toLocaleString('es-MX');
 const pad = n => String(n).padStart(2, '0');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
@@ -47,108 +50,71 @@ const cap = s => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 function hourShort(t) { const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${pad(m)} ${h >= 12 ? 'pm' : 'am'}`; }
 function hour12(t) { const [h, m] = t.split(':').map(Number); const s = h >= 12 ? 'p. m.' : 'a. m.'; return `${((h + 11) % 12) + 1}:${pad(m)} ${s}`; }
 function toMin(t) { const [h, m] = String(t).split(':').map(Number); return h * 60 + m; }
-function ageFrom(birth) { if (!birth) return ''; const [y, m, d] = birth.split('-').map(Number); const n = mxNow().date.split('-').map(Number); let a = n[0] - y; if (n[1] < m || (n[1] === m && n[2] < d)) a--; return a >= 0 && a < 130 ? a : ''; }
 function waLink(text, phone) { return `https://wa.me/${phone || C.WHATSAPP}?text=${encodeURIComponent(text)}`; }
 
-/* SHA-256 (usa WebCrypto; respaldo en JS puro) */
-async function sha256(t) {
-  if (window.crypto && crypto.subtle) {
-    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
-    return Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
-  }
-  const K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
-  const bytes = Array.from(new TextEncoder().encode(t)); const l = bytes.length * 8;
-  bytes.push(0x80); while (bytes.length % 64 !== 56) bytes.push(0);
-  for (let i = 7; i >= 0; i--) bytes.push(i > 3 ? 0 : (l >>> (i * 8)) & 255);
-  let H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
-  const r = (x, n) => (x >>> n) | (x << (32 - n));
-  for (let o = 0; o < bytes.length; o += 64) {
-    const w = []; for (let i = 0; i < 16; i++) w[i] = (bytes[o + i * 4] << 24) | (bytes[o + i * 4 + 1] << 16) | (bytes[o + i * 4 + 2] << 8) | bytes[o + i * 4 + 3];
-    for (let i = 16; i < 64; i++) { const s0 = r(w[i - 15], 7) ^ r(w[i - 15], 18) ^ (w[i - 15] >>> 3), s1 = r(w[i - 2], 17) ^ r(w[i - 2], 19) ^ (w[i - 2] >>> 10); w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0; }
-    let [a, b, c, d, e, f, g, h] = H;
-    for (let i = 0; i < 64; i++) { const S1 = r(e, 6) ^ r(e, 11) ^ r(e, 25), ch = (e & f) ^ (~e & g), t1 = (h + S1 + ch + K[i] + w[i]) | 0, S0 = r(a, 2) ^ r(a, 13) ^ r(a, 22), mj = (a & b) ^ (a & c) ^ (b & c), t2 = (S0 + mj) | 0; h = g; g = f; f = e; e = (d + t1) | 0; d = c; c = b; b = a; a = (t1 + t2) | 0; }
-    H = H.map((v, i) => (v + [a, b, c, d, e, f, g, h][i]) | 0);
-  }
-  return H.map(v => (v >>> 0).toString(16).padStart(8, '0')).join('');
-}
-
 /* ---------- servidor (Google Apps Script) ---------- */
-async function api(action, data, auth) {
+/* La sesión es una llave temporal que entrega el servidor al iniciar sesión.
+   La contraseña NUNCA se guarda en el navegador ni viaja de nuevo después de entrar. */
+const TOKEN_KEY = 'jf_session';
+const getToken = () => { try { return sessionStorage.getItem(TOKEN_KEY) || ''; } catch (e) { return ''; } };
+const setToken = t => { try { t ? sessionStorage.setItem(TOKEN_KEY, t) : sessionStorage.removeItem(TOKEN_KEY); } catch (e) {} };
+function apiError(msg, code) { const e = new Error(msg); e.code = code; return e; }
+async function api(action, data, auth, timeoutMs) {
+  if (!SERVER) throw apiError('El servidor aún no está conectado.', 'NOSERVER');
   const body = Object.assign({ action }, data || {});
-  if (auth) body.pw = sessionStorage.getItem('jf_pw') || '';
+  if (auth) { body.token = getToken(); if (!body.token) { setTimeout(() => logout(true), 0); throw apiError('Tu sesión terminó. Vuelve a iniciar sesión.', 'AUTH'); } }
+  const ctl = 'AbortController' in window ? new AbortController() : null;
+  const timer = ctl ? setTimeout(() => ctl.abort(), timeoutMs || 45000) : null;
   let r;
-  try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body) }); }
-  catch (e) { const er = new Error('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.'); er.code = 'NET'; throw er; }
+  try { r = await fetch(API_URL, { method: 'POST', body: JSON.stringify(body), credentials: 'omit', referrerPolicy: 'no-referrer', signal: ctl ? ctl.signal : undefined }); }
+  catch (e) { throw apiError('Sin conexión con el servidor. Revisa tu internet e intenta de nuevo.', 'NET'); }
+  finally { if (timer) clearTimeout(timer); }
   const txt = await r.text(); let j;
-  try { j = JSON.parse(txt); } catch (e) { const er = new Error('El servidor no respondió bien. Revisa que la implementación esté en "Cualquier persona" (Guía, parte 3).'); er.code = 'NET'; throw er; }
-  if (!j.ok) { const er = new Error(j.error || 'Error del servidor'); er.code = j.code || 'ERROR'; if (auth && er.code === 'AUTH') { setTimeout(logout, 50); } throw er; }
+  try { j = JSON.parse(txt); } catch (e) { throw apiError('El servidor no respondió bien. Revisa que la implementación esté en "Cualquier persona" (guía de instalación).', 'NET'); }
+  if (!j.ok) { const er = apiError(j.error || 'Error del servidor', j.code || 'ERROR'); if (auth && er.code === 'AUTH') setTimeout(() => logout(true), 50); throw er; }
   return j;
 }
 
-/* ---------- almacenamiento local (modo sin servidor) ---------- */
-const KV = (() => {
-  let dbp = null;
-  const hasIDB = (() => { try { return !!window.indexedDB; } catch (e) { return false; } })();
-  const open = () => dbp || (dbp = new Promise((res, rej) => {
-    const q = indexedDB.open('jf_db', 1);
-    q.onupgradeneeded = () => q.result.createObjectStore('kv');
-    q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error);
-  }));
-  async function tx(mode, fn) {
-    const db = await open();
-    return new Promise((res, rej) => { const t = db.transaction('kv', mode); const q = fn(t.objectStore('kv')); t.oncomplete = () => res(q && q.result); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
-  }
-  return {
-    async get(k) { try { if (hasIDB) { const v = await tx('readonly', s => s.get(k)); return v === undefined ? null : v; } } catch (e) { console.warn(e); } try { return JSON.parse(localStorage.getItem('jf_' + k) || 'null'); } catch (e) { return null; } },
-    async set(k, v) { try { if (hasIDB) { await tx('readwrite', s => s.put(v, k)); return; } } catch (e) { console.warn(e); } try { localStorage.setItem('jf_' + k, JSON.stringify(v)); } catch (e) { throw new Error('No hay espacio en este dispositivo. Exporta un respaldo y conecta el servidor.'); } }
-  };
-})();
-const lid = p => p + Date.now().toString(36).toUpperCase() + Math.random().toString(36).slice(2, 6).toUpperCase();
-/* ---------- catálogo oficial de precios (edita aquí) ---------- */
+/* ---------- catálogo de tratamientos (edita aquí) ---------- */
 const CATALOG = [
  {cat:"Neuro",group:"Neuromodulación Facial",sub:"Expresión suavizada, mirada descansada y natural",items:[
-  {id:"neuro1",n:"Zona Única",d:"Frente, entreceño o patas de gallo",p:3000,u:"POR ZONA",m:1},
-  {id:"neuro2",n:"Combinado — 2 Zonas",d:"Dos áreas de tu elección en una sola sesión",p:5800,u:"COMBINADO",m:1},
-  {id:"neurofull",n:"Full Face",d:"Frente + entreceño + patas de gallo",p:8500,u:"PRECIO ÚNICO",r:1,m:1},
-  {id:"neurocuello",n:"Full Face & Cuello",d:"Incluye bandas platismales",p:11000,u:"PRECIO ÚNICO",m:1},
-  {id:"hiper",n:"Anti-sudoración (Hiperhidrosis)",d:"Axilas, manos o pies",p:7500,u:"POR ZONA"},
-  {id:"bruxismo",n:"Bruxismo & Slim Face",d:"Reducción de maséteros, efecto adelgazante",p:6500,u:"PRECIO ÚNICO",m:1}]},
+  {id:"neuro1",n:"Zona Única",d:"Frente, entreceño o patas de gallo",m:1},
+  {id:"neuro2",n:"Combinado — 2 Zonas",d:"Dos áreas de tu elección en una sola sesión",m:1},
+  {id:"neurofull",n:"Full Face",d:"Frente + entreceño + patas de gallo",r:1,m:1},
+  {id:"neurocuello",n:"Full Face & Cuello",d:"Incluye bandas platismales",m:1},
+  {id:"hiper",n:"Anti-sudoración (Hiperhidrosis)",d:"Axilas, manos o pies"},
+  {id:"bruxismo",n:"Bruxismo & Slim Face",d:"Reducción de maséteros, efecto adelgazante",m:1}]},
  {cat:"Neuro",group:"Bioestimuladores de Colágeno",sub:"Regeneración profunda, firmeza y volumen progresivo",items:[
-  {id:"sculptra",n:"Sculptra®",d:"Ácido poli-L-láctico; resultados graduales hasta 2 años",p:12500,u:"POR VIAL",m:1},
-  {id:"radiesse",n:"Radiesse®",d:"Hidroxiapatita cálcica; efecto inmediato + bioestimulación",p:10500,u:"POR JERINGA",r:1,m:1}]},
+  {id:"sculptra",n:"Sculptra®",d:"Ácido poli-L-láctico; resultados graduales hasta 2 años",m:1},
+  {id:"radiesse",n:"Radiesse®",d:"Hidroxiapatita cálcica; efecto inmediato + bioestimulación",r:1,m:1}]},
  {cat:"Fillers",group:"Fillers & Voluminización Facial",sub:"Ácido hialurónico para contornos equilibrados",items:[
-  {id:"labios",n:"Volumen & Definición de Labios",d:"Contorno y proyección natural, desde 1 ml",p:5200,u:"POR SESIÓN",m:1},
-  {id:"nariz",n:"Perfilado Nasal sin Cirugía",d:"Corrección de irregularidades del perfil",p:6500,u:"POR SESIÓN",m:1},
-  {id:"perfil",n:"Perfil Armónico Completo",d:"Nariz + labios en la misma sesión",p:10800,u:"PRECIO ÚNICO",r:1,m:1},
-  {id:"menton",n:"Proyección de Mentón",d:"Definición y balance del tercio inferior",p:7500,u:"POR SESIÓN",m:1},
-  {id:"pomulos",n:"Proyección de Pómulos",d:"Volumen y estructura del tercio medio",p:9000,u:"POR SESIÓN",m:1},
-  {id:"mandibula",n:"Perfilado Mandibular",d:"Definición de ángulos y contorno de jawline",p:10000,u:"POR SESIÓN",m:1},
-  {id:"femin",n:"Feminización Facial",d:"Labios + pómulos + mentón",p:17000,u:"PRECIO ÚNICO",tag:"PLAN",m:1},
-  {id:"mascu",n:"Masculinización Facial",d:"Mandíbula + mentón + pómulos",p:17000,u:"PRECIO ÚNICO",tag:"PLAN",m:1},
-  {id:"retoque",n:"Retoque de Mantenimiento",d:"A los 6-9 meses, pacientes previos",p:3800,u:"POR ZONA"}]},
+  {id:"labios",n:"Volumen & Definición de Labios",d:"Contorno y proyección natural, desde 1 ml",m:1},
+  {id:"nariz",n:"Perfilado Nasal sin Cirugía",d:"Corrección de irregularidades del perfil",m:1},
+  {id:"perfil",n:"Perfil Armónico Completo",d:"Nariz + labios en la misma sesión",r:1,m:1},
+  {id:"menton",n:"Proyección de Mentón",d:"Definición y balance del tercio inferior",m:1},
+  {id:"pomulos",n:"Proyección de Pómulos",d:"Volumen y estructura del tercio medio",m:1},
+  {id:"mandibula",n:"Perfilado Mandibular",d:"Definición de ángulos y contorno de jawline",m:1},
+  {id:"femin",n:"Feminización Facial",d:"Labios + pómulos + mentón",tag:"PLAN",m:1},
+  {id:"mascu",n:"Masculinización Facial",d:"Mandíbula + mentón + pómulos",tag:"PLAN",m:1},
+  {id:"retoque",n:"Retoque de Mantenimiento",d:"A los 6-9 meses, pacientes previos"}]},
  {cat:"Fillers",group:"Hilos & Recolagenizantes",sub:"Lifting no quirúrgico y estímulo de colágeno",items:[
-  {id:"hilos",n:"Hilos Tensores",d:"Reposicionamiento de tejidos, efecto lifting inmediato",p:8500,u:"SESIÓN COMPLETA",r:1,m:1},
-  {id:"hilosrc",n:"Hilos Recolagenizantes",d:"Mejora de textura y firmeza",p:5500,u:"POR SESIÓN",m:1}]},
+  {id:"hilos",n:"Hilos Tensores",d:"Reposicionamiento de tejidos, efecto lifting inmediato",r:1,m:1},
+  {id:"hilosrc",n:"Hilos Recolagenizantes",d:"Mejora de textura y firmeza",m:1}]},
  {cat:"Piel",group:"Rejuvenecimiento & Luminosidad",sub:"Bioestimulación con activos de alta tecnología",items:[
-  {id:"rejuv",n:"Sesión de Rejuvenecimiento Facial",d:"Protocolo de bioestimulación y nutrición profunda",p:1800,u:"POR SESIÓN",m:1},
-  {id:"renov3",n:"Plan Renovación Total",d:"Serie de 3 sesiones — resultado acumulativo",p:4800,u:"$1,600 C/SES.",r:1,m:1},
-  {id:"renov4",n:"Plan Renovación Intensiva",d:"4 sesiones — daño solar o flacidez incipiente",p:6000,u:"$1,500 C/SES.",m:1},
-  {id:"limpieza",n:"Limpieza Facial Profunda",d:"Facial de limpieza",p:700,u:"POR SESIÓN",m:1}]},
+  {id:"rejuv",n:"Sesión de Rejuvenecimiento Facial",d:"Protocolo de bioestimulación y nutrición profunda",m:1},
+  {id:"renov3",n:"Plan Renovación Total",d:"Serie de 3 sesiones — resultado acumulativo",r:1,m:1},
+  {id:"renov4",n:"Plan Renovación Intensiva",d:"4 sesiones — daño solar o flacidez incipiente",m:1},
+  {id:"limpieza",n:"Limpieza Facial Profunda",d:"Facial de limpieza",m:1}]},
  {cat:"Cuerpo",group:"Remodelación Corporal",sub:"Estimulación corporal",items:[
-  {id:"gluteos",n:"Glúteos con Peptonas",d:"Volumen, firmeza y reafirmación progresiva",p:4500,u:"POR SESIÓN",r:1,m:1}]},
+  {id:"gluteos",n:"Glúteos con Peptonas",d:"Volumen, firmeza y reafirmación progresiva",r:1,m:1}]},
  {cat:"Peso",group:"Plan Mensual Pérdida de Peso",sub:"Programa médico supervisado",items:[
-  {id:"evalpeso",n:"Consulta de Evaluación",d:"Historia clínica, metas, laboratorios y plan",p:800,u:"PRIMERA VISITA"},
-  {id:"mounjaro",n:"Mounjaro® (Tirzepatide)",d:"Plan mensual con aplicación y seguimiento",p:12500,u:"MENSUAL",r:1,m:1},
-  {id:"wegovy",n:"Wegovy® (Semaglutide)",d:"Plan mensual con aplicación y seguimiento",p:9800,u:"MENSUAL",m:1}]}
+  {id:"evalpeso",n:"Consulta de Evaluación",d:"Valoración, metas, laboratorios y plan"},
+  {id:"mounjaro",n:"Mounjaro® (Tirzepatide)",d:"Plan mensual con aplicación y seguimiento",r:1,m:1},
+  {id:"wegovy",n:"Wegovy® (Semaglutide)",d:"Plan mensual con aplicación y seguimiento",m:1}]}
 ];
 const ALL = CATALOG.flatMap(g => g.items);
-const VALORACION = { id: 'valoracion', n: 'Valoración / consulta inicial', d: 'Primera visita, historia clínica y plan', p: 0 };
+const VALORACION = { id: 'valoracion', n: 'Valoración / consulta inicial', d: 'Primera visita y plan personalizado' };
 const byId = id => id === 'valoracion' ? VALORACION : ALL.find(i => i.id === id);
-const TOX = ['neuro1', 'neuro2', 'neurofull', 'neurocuello', 'bruxismo', 'hiper'];
-const HA = ['labios', 'nariz', 'perfil', 'menton', 'pomulos', 'mandibula', 'femin', 'mascu', 'retoque'];
-const BIO = ['sculptra', 'radiesse'], THR = ['hilos', 'hilosrc'], SKIN = ['rejuv', 'renov3', 'renov4', 'limpieza'], GLP = ['mounjaro', 'wegovy'];
-const INJ = TOX.concat(HA, BIO, THR, ['gluteos']);
-const LIPS = ['labios', 'perfil', 'femin'];
 /* Instrucciones clínicas para la modelación de imagen (qué cambia y qué NO debe cambiar) */
 const MODEL = {
  neuro1:"Botulinum toxin to ONE upper-face zone (forehead OR glabella OR crow's feet; choose the zone with the most visible dynamic lines). Soften those lines by about 60-80%. Keep natural skin texture and natural eyebrow position (no frozen look, no brow ptosis). No volume or shape changes.",
@@ -205,116 +171,6 @@ const CANONES = [
   'Lo ideal es tratar de inicio el tercio superior, seguido del tercio medio, tercio inferior y al final el cuello.'
 ];
 
-/* ---------- encuesta clínica previa ---------- */
-const SURVEY = [
-  { sec: 'Datos generales', open: true, f: [
-    { k: 'nombre', l: 'Nombre completo *', t: 'text', req: 1 },
-    { k: 'nacimiento', l: 'Fecha de nacimiento', t: 'date' },
-    { k: 'edad', l: 'Edad (años)', t: 'number' },
-    { k: 'sexo', l: 'Sexo', t: 'select', o: ['Femenino', 'Masculino', 'Otro / prefiere no decir'] },
-    { k: 'telefono', l: 'Teléfono / WhatsApp', t: 'tel' },
-    { k: 'email', l: 'Correo electrónico', t: 'email' },
-    { k: 'ocupacion', l: 'Ocupación', t: 'text' },
-    { k: 'como', l: '¿Cómo nos conoció?', t: 'select', o: ['Instagram', 'Recomendación', 'Google', 'Facebook', 'Otro'] }
-  ] },
-  { sec: 'Somatometría', f: [
-    { k: 'talla', l: 'Talla (cm)', t: 'number' },
-    { k: 'peso', l: 'Peso (kg)', t: 'number' },
-    { k: 'imc', l: 'IMC (automático)', t: 'text', ro: 1 },
-    { k: 'ta', l: 'Tensión arterial', t: 'text', ph: 'Ej. 120/80' },
-    { k: 'cintura', l: 'Cintura (cm)', t: 'number' }
-  ] },
-  { sec: 'Antecedentes patológicos', f: [
-    { k: 'padecimientos', l: 'Padecimientos (marca todos los que apliquen)', t: 'checks', full: 1, o: ['Diabetes', 'Hipertensión', 'Enfermedad tiroidea', 'Enfermedad autoinmune (lupus, artritis, etc.)', 'Miastenia gravis / enfermedad neuromuscular', 'Trastorno de coagulación', 'Epilepsia', 'Cáncer (actual o previo)', 'Ca. medular de tiroides / MEN2 (personal o familiar)', 'Herpes labial recurrente', 'Queloides / cicatriz hipertrófica', 'Manchas tras heridas o acné (HPI)', 'Rosácea', 'Acné activo', 'Melasma', 'Vitíligo', 'Dermatitis / psoriasis', 'Infección activa en la zona', 'Hepatitis / VIH', 'Ninguno'] },
-    { k: 'padecimientosOtros', l: 'Otros padecimientos / cirugías / hospitalizaciones', t: 'textarea', full: 1 }
-  ] },
-  { sec: 'Alergias', f: [
-    { k: 'alergias', l: 'Alergias conocidas', t: 'checks', full: 1, o: ['Lidocaína / anestésicos locales', 'Ácido hialurónico / hialuronidasa', 'Albúmina / huevo', 'Reacción previa a toxina botulínica', 'Látex', 'Penicilina / antibióticos', 'AINEs / aspirina', 'Ninguna conocida'] },
-    { k: 'alergiasOtras', l: 'Otras alergias y tipo de reacción', t: 'textarea', full: 1 }
-  ] },
-  { sec: 'Medicamentos y suplementos', f: [
-    { k: 'meds', l: 'Toma actualmente', t: 'checks', full: 1, o: ['Anticoagulantes (warfarina, rivaroxabán…)', 'Antiagregantes (aspirina, clopidogrel)', 'AINEs (ibuprofeno, naproxeno)', 'Isotretinoína (últimos 6–12 meses)', 'Antibióticos aminoglucósidos', 'Inmunosupresores / corticoides', 'Retinoides tópicos / ácidos', 'Omega 3, vitamina E, ginkgo, ginseng', 'Anticonceptivos / terapia hormonal', 'Ninguno'] },
-    { k: 'medsDetalle', l: 'Nombre y dosis de medicamentos', t: 'textarea', full: 1 }
-  ] },
-  { sec: 'Ginecológicos y estilo de vida', f: [
-    { k: 'embarazo', l: 'Embarazo / lactancia', t: 'select', o: ['No', 'Embarazo', 'Lactancia', 'Posible embarazo', 'No aplica'] },
-    { k: 'tabaco', l: 'Tabaquismo', t: 'select', o: ['No', 'Ocasional', 'Diario'] },
-    { k: 'alcohol', l: 'Alcohol', t: 'select', o: ['No', 'Social', 'Frecuente'] },
-    { k: 'sol', l: 'Exposición solar', t: 'select', o: ['Baja', 'Moderada', 'Alta (trabajo/deporte al aire libre)'] },
-    { k: 'fps', l: 'Uso de protector solar', t: 'select', o: ['Diario', 'Ocasional', 'Nunca'] },
-    { k: 'sueno', l: 'Horas de sueño', t: 'select', o: ['Menos de 6', '6 a 8', 'Más de 8'] },
-    { k: 'ejercicio', l: 'Actividad física', t: 'select', o: ['Sedentario', '1–3 días/semana', '4+ días/semana'] },
-    { k: 'skincare', l: 'Rutina de cuidado de piel', t: 'text', ph: 'Ej. limpiador, vitamina C, retinol' }
-  ] },
-  { sec: 'Antecedentes estéticos', f: [
-    { k: 'previos', l: 'Tratamientos previos', t: 'checks', full: 1, o: ['Toxina botulínica', 'Ácido hialurónico', 'Bioestimuladores', 'Hilos', 'Peelings', 'Láser / IPL', 'Cirugía facial', 'Biopolímeros / modelantes permanentes', 'Ninguno'] },
-    { k: 'previosDetalle', l: 'Detalle: producto, zona, fecha y resultado', t: 'textarea', full: 1 },
-    { k: 'complicaciones', l: '¿Complicaciones previas?', t: 'select', o: ['No', 'Sí'] },
-    { k: 'complicacionesDetalle', l: '¿Cuáles?', t: 'text' }
-  ] },
-  { sec: 'Piel (autorreporte)', f: [
-    { k: 'fitzq', l: 'Al exponerse al sol sin protector…', t: 'select', full: 1, o: ['Siempre se quema, nunca se broncea (I)', 'Se quema fácilmente, se broncea poco (II)', 'A veces se quema, se broncea gradualmente (III)', 'Rara vez se quema, se broncea bien (IV)', 'Muy rara vez se quema, piel morena (V)', 'Nunca se quema, piel muy oscura (VI)'] },
-    { k: 'tipoPiel', l: 'Tipo de piel', t: 'select', o: ['Seca', 'Normal', 'Mixta', 'Grasa', 'Sensible'] },
-    { k: 'pielPreocupa', l: 'Lo que más le preocupa de su piel', t: 'checks', full: 1, o: ['Arrugas', 'Flacidez', 'Manchas', 'Poros', 'Acné / marcas', 'Ojeras', 'Opacidad', 'Rojeces'] }
-  ] },
-  { sec: 'Motivo de consulta y expectativas', f: [
-    { k: 'motivo', l: 'Motivo de consulta (en palabras del paciente)', t: 'textarea', full: 1 },
-    { k: 'zonas', l: 'Zonas que desea mejorar', t: 'checks', full: 1, o: ['Frente', 'Entrecejo', 'Patas de gallo', 'Ojeras', 'Pómulos', 'Nariz', 'Surcos nasogenianos', 'Labios', 'Líneas de marioneta', 'Mentón', 'Mandíbula', 'Papada / cuello', 'Calidad de piel', 'Manchas', 'Cuerpo / peso'] },
-    { k: 'cambio', l: 'Nivel de cambio deseado', t: 'select', o: ['Muy sutil', 'Natural / moderado', 'Notorio'] },
-    { k: 'evento', l: 'Evento próximo / fecha límite', t: 'text' },
-    { k: 'presupuesto', l: 'Presupuesto aproximado', t: 'select', o: ['Hasta $5,000', '$5,000–$10,000', '$10,000–$20,000', 'Más de $20,000', 'Prefiere no decir'] },
-    { k: 'preocupacion', l: '¿Pasa más de 1 hora al día preocupado(a) por su apariencia?', t: 'select', o: ['No', 'Sí'] }
-  ] },
-  { sec: 'Consentimientos', f: [
-    { k: 'consentImg', l: 'Autoriza el uso de sus fotografías para análisis y modelación con IA (aproximación ilustrativa, no garantiza resultados).', t: 'check', full: 1 },
-    { k: 'consentPriv', l: 'Acepta el aviso de privacidad y el resguardo de su expediente clínico.', t: 'check', full: 1 }
-  ] }
-];
-
-/* ---------- alertas clínicas automáticas (reglas fijas, no dependen de la IA) ---------- */
-function fitzFrom(d) { const m = String((d && d.fitzq) || '').match(/\((I{1,3}|IV|V|VI)\)/); return m ? m[1] : ''; }
-function clinicalAlerts(d, id, extra) {
-  d = d || {}; const A = []; const add = (lvl, txt) => A.push({ lvl, txt });
-  const has = (k, s) => arr(d[k]).some(x => x.indexOf(s) === 0);
-  const inj = INJ.indexOf(id) >= 0, tox = TOX.indexOf(id) >= 0, ha = HA.indexOf(id) >= 0, bio = BIO.indexOf(id) >= 0, thr = THR.indexOf(id) >= 0, skin = SKIN.indexOf(id) >= 0, glp = GLP.indexOf(id) >= 0;
-  const edad = Number(d.edad || ageFrom(d.nacimiento) || 0);
-  if (edad && edad < 18) add('alto', 'Paciente menor de 18 años: no realizar procedimientos estéticos sin indicación médica y consentimiento de tutor.');
-  if (/Embarazo|Lactancia|Posible/.test(d.embarazo || '') && (inj || glp)) add('alto', `Embarazo/lactancia (${d.embarazo}): diferir ${tox ? 'toxina botulínica' : glp ? 'GLP-1/GIP' : 'el procedimiento inyectable'}.`);
-  if (tox && has('padecimientos', 'Miastenia')) add('alto', 'Miastenia gravis / enfermedad neuromuscular: contraindicación para toxina botulínica.');
-  if (tox && has('meds', 'Antibióticos aminoglucósidos')) add('alto', 'Aminoglucósidos: potencian el bloqueo neuromuscular de la toxina. Diferir hasta terminar el antibiótico.');
-  if (tox && has('alergias', 'Reacción previa a toxina')) add('alto', 'Reacción previa a toxina botulínica: valorar cambio de marca o evitar.');
-  if (tox && has('alergias', 'Albúmina')) add('medio', 'Alergia a albúmina/huevo: algunas toxinas contienen albúmina humana. Revisar ficha del producto.');
-  if ((ha || id === 'retoque') && has('alergias', 'Ácido hialurónico')) add('alto', 'Alergia a ácido hialurónico / hialuronidasa: contraindicado; además no habría rescate con hialuronidasa.');
-  if (inj && has('alergias', 'Lidocaína')) add('medio', 'Alergia a lidocaína: usar producto sin lidocaína y anestesia alternativa.');
-  if (inj && has('padecimientos', 'Trastorno de coagulación')) add('alto', 'Trastorno de coagulación: alto riesgo de hematoma; requiere valoración hematológica.');
-  if (inj && (has('meds', 'Anticoagulantes') || has('meds', 'Antiagregantes'))) add('medio', 'Anticoagulante/antiagregante: mayor riesgo de equimosis/hematoma. No suspender sin autorización del médico tratante.');
-  if (inj && (has('meds', 'AINEs') || has('meds', 'Omega'))) add('medio', 'AINEs o suplementos (omega 3, vit. E, ginkgo): sugerir suspender 7–10 días antes si es seguro.');
-  if (LIPS.indexOf(id) >= 0 && has('padecimientos', 'Herpes labial')) add('medio', 'Herpes labial recurrente: considerar profilaxis antiviral antes del relleno de labios.');
-  if ((ha || bio || thr) && has('padecimientos', 'Enfermedad autoinmune')) add('medio', 'Enfermedad autoinmune: mayor riesgo de reacción inflamatoria tardía/nódulos. Tratar solo con enfermedad controlada.');
-  if ((ha || bio || thr) && has('previos', 'Biopolímeros')) add('alto', 'Antecedente de biopolímeros/modelantes: evitar inyectar en esa zona (riesgo de granulomas e infección). Considerar imagen por ultrasonido.');
-  if (inj && (has('padecimientos', 'Infección activa') || has('padecimientos', 'Acné activo'))) add('alto', 'Infección o acné activo en la zona: diferir hasta resolver.');
-  if (thr && has('padecimientos', 'Queloides')) add('medio', 'Queloides/cicatriz hipertrófica: precaución con hilos y puntos de entrada.');
-  if ((skin || thr) && has('meds', 'Isotretinoína')) add('medio', 'Isotretinoína reciente: cicatrización alterada; evitar procedimientos agresivos sobre la piel.');
-  if (has('padecimientos', 'Diabetes') && inj) add('info', 'Diabetes: verificar control glucémico; mayor riesgo de infección y cicatrización lenta.');
-  const fz = fitzFrom(d);
-  if ((skin || thr) && (['IV', 'V', 'VI'].indexOf(fz) >= 0 || has('padecimientos', 'Manchas tras'))) add('medio', `Fototipo ${fz || 'alto'} / antecedente de HPI: riesgo de hiperpigmentación postinflamatoria. Fotoprotección estricta.`);
-  if (has('padecimientos', 'Melasma')) add('info', 'Melasma: evitar calor/inflamación excesiva y reforzar fotoprotección.');
-  if (has('padecimientos', 'Cáncer')) add('info', 'Antecedente oncológico: confirmar alta/vigilancia con oncología antes de procedimientos.');
-  if (glp && (has('padecimientos', 'Ca. medular') || has('padecimientos', 'Enfermedad tiroidea'))) add(has('padecimientos', 'Ca. medular') ? 'alto' : 'medio', 'GLP-1/GIP: contraindicado con antecedente personal/familiar de carcinoma medular de tiroides o MEN2. Interrogar dirigidamente.');
-  if (glp) { const t = Number(d.talla), p = Number(d.peso); if (t && p) { const imc = p / Math.pow(t / 100, 2); if (imc < 27) add('medio', `IMC ${imc.toFixed(1)}: por debajo de la indicación habitual de GLP-1 (≥30, o ≥27 con comorbilidad).`); else add('info', `IMC ${imc.toFixed(1)}: dentro de rango de indicación para manejo farmacológico.`); } else add('info', 'Registrar talla y peso para calcular IMC antes de iniciar GLP-1.'); }
-  if (d.tabaco === 'Diario') add('info', 'Tabaquismo diario: peor cicatrización y menor duración de resultados.');
-  if (d.preocupacion === 'Sí') add('medio', 'Preocupación excesiva por la apariencia: tamizar trastorno dismórfico corporal y alinear expectativas.');
-  if (d.complicaciones === 'Sí') add('medio', 'Complicaciones previas: revisar detalle antes de tratar la misma zona.');
-  if (['nariz', 'perfil'].indexOf(id) >= 0) add('info', 'Canon: siempre que se haga rinomodelación debe considerarse la proyección del mentón.');
-  if (id === 'pomulos') add('info', 'Canon: siempre que se proyecten cigomáticos se debe considerar la proyección de mentón.');
-  if (ha && edad && edad < 35) add('info', 'Paciente joven: priorizar cigomático, mentón y ángulo mandibular (cánones).');
-  if (inj && !d.consentImg) add('medio', 'Falta registrar el consentimiento de uso de imagen para la modelación.');
-  if (extra && inj && (!extra.brand || !extra.qty)) add('info', 'No se indicó marca y/o cantidad de producto: la IA sugerirá cantidades típicas.');
-  if (!A.length) add('info', 'Sin alertas con la información registrada. Completa la encuesta para mayor precisión.');
-  const order = { alto: 0, medio: 1, info: 2 };
-  return A.sort((a, b) => order[a.lvl] - order[b.lvl]);
-}
-
 /* ---------- asistente de citas sin IA (respaldo que nunca falla) ---------- */
 const KEYWORDS = [
   [/arrug|linea|frente|entrecej|patas de gallo|expresi|botox|toxina/, 'neurofull', 'Suaviza líneas de expresión de frente, entrecejo y patas de gallo.'],
@@ -340,91 +196,28 @@ function keywordAssistant(text) {
 }
 const catalogStr = () => ['valoracion=Valoración / consulta inicial'].concat(ALL.map(i => `${i.id}=${i.n}`)).join('; ');
 
-/* ---------- capa de datos: servidor de Google o este dispositivo ---------- */
+/* ---------- capa de datos (todo vive en el servidor; el navegador no guarda nada) ---------- */
 function localAgendaCfg() {
   const slots = []; const step = Number(C.MINUTOS_POR_CITA) || 60;
   for (let m = C.HORA_INICIO * 60; m + step <= C.HORA_FIN * 60; m += step) slots.push(`${pad(Math.floor(m / 60))}:${pad(m % 60)}`);
   return { slots, openDays: C.DIAS_LABORALES, maxDaysAhead: C.DIAS_ADELANTE, minHoursNotice: 1, holdHours: 24 };
 }
-function localActive(c) { return c.estado === 'CONFIRMADA' || (c.estado === 'PENDIENTE' && (Date.now() - Date.parse(c.creada)) < 24 * 3600e3); }
 const D = {
   async slots() {
     if (SERVER) return api('slots');
-    const n = mxNow(), appts = (await KV.get('appts')) || [], blocks = (await KV.get('blocks')) || [];
-    const busy = {}, blockedDays = [];
-    appts.filter(c => c.fecha >= n.date && localActive(c)).forEach(c => (busy[c.fecha] = busy[c.fecha] || []).push(c.hora));
-    blocks.filter(b => b.fecha >= n.date).forEach(b => { if (!b.hora) blockedDays.push(b.fecha); else (busy[b.fecha] = busy[b.fecha] || []).push(b.hora); });
-    return { ok: true, server: false, config: localAgendaCfg(), today: n.date, now: n.time, busy, blockedDays };
+    const n = mxNow();
+    return { ok: true, server: false, config: localAgendaCfg(), today: n.date, now: n.time, busy: {}, blockedDays: [] };
   },
-  async book(d, asDoctor) {
-    if (SERVER) return asDoctor ? api('addAppointment', d, true) : api('book', d);
-    const appts = (await KV.get('appts')) || [], blocks = (await KV.get('blocks')) || [];
-    if (appts.some(c => c.fecha === d.fecha && c.hora === d.hora && localActive(c)) || blocks.some(b => b.fecha === d.fecha && (!b.hora || b.hora === d.hora))) { const e = new Error('Ese horario ya está ocupado. Elige otro.'); e.code = 'TAKEN'; throw e; }
-    const folio = 'JF-' + d.fecha.slice(2).replace(/-/g, '') + '-' + Math.random().toString(36).slice(2, 6).toUpperCase();
-    appts.push(Object.assign({ folio, creada: new Date().toISOString(), estado: asDoctor ? 'CONFIRMADA' : 'PENDIENTE', origen: asDoctor ? 'médico' : 'web' }, d));
-    await KV.set('appts', appts);
-    return { ok: true, folio, local: true };
-  },
+  book(d, asDoctor) { return asDoctor ? api('addAppointment', d, true) : api('book', d); },
   async assistant(text) {
-    if (SERVER) { try { const r = await api('assistant', { text, catalog: catalogStr() }); if (r.sugerencias && r.sugerencias.length) return r; } catch (e) { console.warn('Asistente IA no disponible:', e.message); } }
+    if (SERVER) { try { const r = await api('assistant', { text, catalog: catalogStr() }); if (r.sugerencias && r.sugerencias.length) return r; } catch (e) { /* respaldo local silencioso */ } }
     return keywordAssistant(text);
   },
-  async listAppointments(from, to) {
-    if (SERVER) return (await api('listAppointments', { from, to }, true)).items;
-    return ((await KV.get('appts')) || []).filter(c => c.fecha >= from && c.fecha <= to).map(c => Object.assign({}, c, { estado: c.estado === 'PENDIENTE' && !localActive(c) ? 'EXPIRADA' : c.estado })).sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
-  },
-  async setAppointment(folio, estado) {
-    if (SERVER) return api('setAppointment', { folio, estado }, true);
-    const appts = (await KV.get('appts')) || []; const c = appts.find(x => x.folio === folio); if (!c) throw new Error('Cita no encontrada');
-    c.estado = estado; if (estado === 'PENDIENTE' || estado === 'CONFIRMADA') c.creada = new Date().toISOString(); await KV.set('appts', appts); return { ok: true };
-  },
-  async listBlocks() {
-    if (SERVER) return (await api('listBlocks', {}, true)).items;
-    const t = mxNow().date; return ((await KV.get('blocks')) || []).filter(b => b.fecha >= t);
-  },
-  async block(fecha, hora, motivo) {
-    if (SERVER) return api('block', { fecha, hora, motivo }, true);
-    const b = (await KV.get('blocks')) || []; b.push({ id: lid('B'), fecha, hora, motivo }); await KV.set('blocks', b); return { ok: true };
-  },
-  async unblock(id) {
-    if (SERVER) return api('unblock', { id }, true);
-    await KV.set('blocks', ((await KV.get('blocks')) || []).filter(b => b.id !== id)); return { ok: true };
-  },
-  async searchPatients(q) {
-    if (SERVER) return (await api('searchPatients', { q }, true)).items;
-    const ps = (await KV.get('patients')) || [], vs = (await KV.get('visits')) || [], nq = norm(q);
-    return ps.filter(p => !nq || norm(p.nombre).indexOf(nq) >= 0 || String(p.telefono || '').indexOf(nq) >= 0)
-      .map(p => ({ id: p.id, nombre: p.nombre, telefono: p.telefono, actualizado: p.actualizado, visitas: vs.filter(v => v.pacienteId === p.id).length }))
-      .sort((a, b) => String(b.actualizado).localeCompare(String(a.actualizado))).slice(0, 50);
-  },
-  async getPatient(id) {
-    if (SERVER) { const r = await api('getPatient', { id }, true); return { patient: r.patient, visits: r.visits }; }
-    const p = ((await KV.get('patients')) || []).find(x => x.id === id); if (!p) throw new Error('Paciente no encontrado');
-    const visits = ((await KV.get('visits')) || []).filter(v => v.pacienteId === id).sort((a, b) => String(b.fecha).localeCompare(String(a.fecha)));
-    return { patient: p, visits };
-  },
-  async savePatient(id, datos) {
-    if (!String(datos.nombre || '').trim()) throw new Error('El nombre del paciente es obligatorio');
-    if (SERVER) return (await api('savePatient', { id, datos }, true)).id;
-    const ps = (await KV.get('patients')) || [], ts = new Date().toISOString();
-    let p = id && ps.find(x => x.id === id);
-    if (p) Object.assign(p, { nombre: datos.nombre.trim(), telefono: datos.telefono || '', actualizado: ts, datos });
-    else { p = { id: lid('P'), nombre: datos.nombre.trim(), telefono: datos.telefono || '', creado: ts, actualizado: ts, datos }; ps.push(p); }
-    await KV.set('patients', ps); return p.id;
-  },
-  async saveVisit(visit, imgBefore, imgAfter) {
-    if (SERVER) return (await api('saveVisit', { visit, imgBefore, imgAfter }, true)).id;
-    const vs = (await KV.get('visits')) || []; const v = Object.assign({ id: lid('V'), fotoAntes: imgBefore || '', fotoDespues: imgAfter || '' }, visit);
-    vs.push(v); await KV.set('visits', vs);
-    const ps = (await KV.get('patients')) || []; const p = ps.find(x => x.id === visit.pacienteId); if (p) { p.actualizado = new Date().toISOString(); await KV.set('patients', ps); }
-    return v.id;
-  },
-  async image(ref) {
-    if (!ref) return '';
-    if (String(ref).indexOf('data:') === 0) return ref;
-    if (SERVER) return (await api('getImage', { fileId: ref }, true)).dataUrl;
-    return '';
-  }
+  async listAppointments(from, to) { return (await api('listAppointments', { from, to }, true)).items; },
+  setAppointment(folio, estado) { return api('setAppointment', { folio, estado }, true); },
+  async listBlocks() { return (await api('listBlocks', {}, true)).items; },
+  block(fecha, hora, motivo) { return api('block', { fecha, hora, motivo }, true); },
+  unblock(id) { return api('unblock', { id }, true); }
 };
 
 /* =================== SITIO PÚBLICO =================== */
@@ -433,14 +226,25 @@ const catLabels = { Neuro: 'Neuromodulación & Bioestimulación', Fillers: 'Fill
 $('tabs').innerHTML = cats.map((c, i) => `<button class="tab ${i ? '' : 'active'}" data-c="${c}" type="button">${catLabels[c] || c}</button>`).join('');
 $('cats').innerHTML = cats.map((c, i) => `<div class="cat ${i ? '' : 'active'}" data-c="${c}">${CATALOG.filter(g => g.cat === c).map(g => `
  <div class="group"><h3>${esc(g.group)}</h3><p>${esc(g.sub)}</p><div class="items">${g.items.map(it => `
-  <div class="item ${it.r ? 'rec' : ''}">${it.r || it.tag ? `<span class="tag">${it.tag || 'RECOMENDADO'}</span>` : ''}<b>${esc(it.n)}</b><span class="d">${esc(it.d)}</span>
-  <div class="price"><strong>${fmt(it.p)}</strong><small>${esc(it.u)}</small></div></div>`).join('')}</div></div>`).join('')}</div>`).join('');
+  <div class="item ${it.r ? 'rec' : ''}">${it.r || it.tag ? `<span class="tag">${it.tag || 'RECOMENDADO'}</span>` : ''}<b>${esc(it.n)}</b><span class="d">${esc(it.d)}</span></div>`).join('')}</div></div>`).join('')}</div>`).join('');
 $$('.tab').forEach(t => on(t, 'click', () => $$('.tab,.cat').forEach(e => e.classList.toggle('active', e.dataset.c === t.dataset.c))));
 
 $$('.js-wa').forEach(a => a.href = waLink('Hola Dr. Javier Flores, me gustaría recibir información.'));
-$$('.js-ig').forEach(a => a.href = C.INSTAGRAM);
-$$('.js-ig-user').forEach(a => a.textContent = C.INSTAGRAM_USUARIO);
-$$('.js-tel').forEach(a => { a.href = 'tel:' + C.WHATSAPP.slice(-10); a.textContent = C.TELEFONO_VISIBLE; });
+$$('.js-tel-txt').forEach(a => { a.textContent = C.TELEFONO_VISIBLE; });
+if (C.AGENDA_EN_LINEA === false) { const ag = $('agenda'); if (ag) ag.style.display = 'none'; $$('.js-agenda').forEach(a => a.style.display = 'none'); }
+
+/* Video principal: se reproduce solo al aparecer en pantalla y se detiene al salir. */
+(() => {
+  const v = $('heroVideo'), b = $('heroSound'); if (!v) return;
+  v.muted = true;
+  const play = () => { if (v.ended) v.currentTime = 0; const p = v.play(); if (p && p.catch) p.catch(() => {}); };
+  if ('IntersectionObserver' in window) new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting && e.intersectionRatio >= .5) play(); else v.pause(); }), { threshold: [0, .5, 1] }).observe(v);
+  else play();
+  document.addEventListener('visibilitychange', () => { if (document.hidden) v.pause(); });
+  const label = () => { if (b) b.textContent = v.muted ? '🔊 Activar sonido' : '🔇 Silenciar'; };
+  on(b, 'click', () => { v.muted = !v.muted; if (!v.muted) play(); label(); });
+  v.addEventListener('volumechange', label);
+})();
 $('yr').textContent = new Date().getFullYear();
 addEventListener('scroll', () => $('nav').classList.toggle('scrolled', scrollY > 30), { passive: true });
 if ('IntersectionObserver' in window) { const io = new IntersectionObserver(es => es.forEach(e => e.isIntersecting && e.target.classList.add('in')), { threshold: .08 }); $$('.reveal').forEach(e => io.observe(e)); }
@@ -452,7 +256,7 @@ const openM = id => $(id).classList.add('on'), closeM = id => $(id).classList.re
 /* ---------- selector de tratamientos ---------- */
 function treatOptions(includeVal, onlyModel) {
   return (includeVal ? `<option value="valoracion">Valoración / consulta inicial</option>` : '') +
-    CATALOG.map(g => `<optgroup label="${esc(g.group)}">${g.items.filter(i => !onlyModel || i.m).map(i => `<option value="${i.id}">${esc(i.n)} — ${fmt(i.p)}</option>`).join('')}</optgroup>`).join('');
+    CATALOG.map(g => `<optgroup label="${esc(g.group)}">${g.items.filter(i => !onlyModel || i.m).map(i => `<option value="${i.id}">${esc(i.n)}</option>`).join('')}</optgroup>`).join('');
 }
 $('bkTreat').innerHTML = `<option value="">Selecciona…</option>` + treatOptions(true);
 $('maTreat').innerHTML = treatOptions(true);
@@ -586,35 +390,47 @@ on($('bkAiBtn'), 'click', async () => {
 on($('bkAiChips'), 'click', e => { const c = e.target.closest('.chip'); if (!c) return; $('bkTreat').value = c.dataset.id; $$('#bkAiChips .chip').forEach(x => x.classList.toggle('on', x === c)); toast('Seleccionado: ' + byId(c.dataset.id).n); });
 
 /* =================== ACCESO MÉDICO =================== */
-function openLogin() { openM('mLogin'); $('pwErr').textContent = ''; setTimeout(() => $('pw').focus(), 60); }
-async function doLogin() {
-  const pw = $('pw').value; if (!pw) return;
-  $('pwGo').disabled = true;
-  try {
-    if ((await sha256(pw)) !== C.DOCTOR_PASSWORD_HASH) { $('pwErr').textContent = 'Contraseña incorrecta'; return; }
-    sessionStorage.setItem('jf_pw', pw);
-    if (SERVER) {
-      try { await api('login', {}, true); }
-      catch (e) {
-        if (e.code === 'AUTH' || e.code === 'LOCKED') { sessionStorage.removeItem('jf_pw'); $('pwErr').textContent = e.code === 'AUTH' ? 'El servidor no reconoce la contraseña (revisa que Code.gs y config.js tengan la misma).' : e.message; return; }
-        toast('Entraste, pero el servidor no respondió: ' + e.message, true);
-      }
-    }
-    sessionStorage.setItem('jf_doc', '1'); $('pw').value = ''; closeM('mLogin'); openPanel();
-  } finally { $('pwGo').disabled = false; }
+/* El usuario y la contraseña se verifican en el servidor. Aquí no hay nada que comparar ni copiar. */
+function openLogin() {
+  if (!SERVER) return toast('El acceso médico se activa al conectar el servidor (ver guía de instalación).', true);
+  if (getToken()) { api('session', {}, true).then(openPanel).catch(() => { setToken(''); showLogin(); }); return; }
+  showLogin();
 }
-function logout() { sessionStorage.removeItem('jf_doc'); sessionStorage.removeItem('jf_pw'); document.body.classList.remove('doctor'); }
+function showLogin() { openM('mLogin'); $('pwErr').textContent = ''; $('pw').value = ''; setTimeout(() => $($('us').value ? 'pw' : 'us').focus(), 60); }
+async function doLogin() {
+  const user = $('us').value.trim(), password = $('pw').value;
+  if (!user || !password) { $('pwErr').textContent = 'Escribe tu usuario y tu contraseña.'; return; }
+  $('pwGo').disabled = true; $('pwErr').textContent = '';
+  try {
+    const r = await api('login', { user, password });
+    if (!r.token) throw new Error('El servidor no respondió bien.');
+    setToken(r.token); closeM('mLogin'); openPanel();
+  } catch (e) { $('pwErr').textContent = e.message || 'No se pudo iniciar sesión.'; }
+  finally { $('pw').value = ''; $('pwGo').disabled = false; }
+}
+function logout(silent) {
+  const t = getToken();
+  if (t && SERVER) fetch(API_URL, { method: 'POST', body: JSON.stringify({ action: 'logout', token: t }), credentials: 'omit', keepalive: true }).catch(() => {});
+  setToken(''); document.body.classList.remove('doctor'); resetModel(); wzGo(2);
+  ['cpCur', 'cpNew', 'cpNew2'].forEach(i => { if ($(i)) $(i).value = ''; });
+  if (silent === true && panelReady) toast('La sesión terminó. Vuelve a iniciar sesión.', true);
+}
 on($('docLink'), 'click', openLogin);
 on($('pwGo'), 'click', doLogin);
 on($('pw'), 'keydown', e => { if (e.key === 'Enter') doLogin(); });
-on($('pwCancel'), 'click', () => closeM('mLogin'));
+on($('us'), 'keydown', e => { if (e.key === 'Enter') $('pw').focus(); });
+on($('pwCancel'), 'click', () => { $('pw').value = ''; closeM('mLogin'); });
 on($('pLogout'), 'click', () => { logout(); toast('Sesión cerrada'); });
 on($('pClose'), 'click', () => document.body.classList.remove('doctor'));
 
+/* Cierre automático tras 30 minutos sin actividad en el panel. */
+let idleT;
+const idleReset = () => { clearTimeout(idleT); if (getToken()) idleT = setTimeout(() => logout(true), 30 * 60 * 1000); };
+['pointerdown', 'keydown', 'scroll'].forEach(ev => addEventListener(ev, idleReset, { passive: true, capture: true }));
+
 let panelReady = false;
 function openPanel() {
-  document.body.classList.add('doctor');
-  $('modeBanner').innerHTML = SERVER ? '' : `<div class="banner"><b>Modo dispositivo:</b> la agenda compartida y los expedientes en la nube se activan al conectar tu servidor gratuito de Google (Guía, parte 3). Mientras tanto, lo que guardes aquí queda solo en este dispositivo.</div>`;
+  document.body.classList.add('doctor'); idleReset();
   if (!panelReady) { panelReady = true; initPanel(); }
   showView(document.querySelector('#pTabs button.on').dataset.v);
 }
@@ -623,7 +439,6 @@ function showView(v) {
   $$('.p-view').forEach(e => e.classList.toggle('on', e.id === v));
   $('panel').scrollTop = 0;
   if (v === 'vAgenda') loadAgenda();
-  if (v === 'vPacientes' && $('ptDetail').style.display === 'none') searchPatients();
   if (v === 'vAjustes') renderStatus();
 }
 on($('pTabs'), 'click', e => { const b = e.target.closest('button[data-v]'); if (b) showView(b.dataset.v); });
@@ -632,9 +447,7 @@ function initPanel() {
   const slotOpts = localAgendaCfg().slots.map(t => `<option value="${t}">${hour12(t)}</option>`).join('');
   $('maTime').innerHTML = slotOpts; $('blTime').innerHTML = `<option value="">Todo el día</option>` + slotOpts;
   $('maDate').value = mxNow().date; $('blDate').value = mxNow().date;
-  $('txtModel').value = localStorage.getItem('jf_txt') || C.MODELO_TEXTO;
-  $('imgModel').value = localStorage.getItem('jf_img') || C.MODELO_IMAGEN_GEMINI;
-  $('keyIn').value = localStorage.getItem('jf_key') || '';
+  if (window.JF_LOCAL) JF_LOCAL.preload();
 }
 
 /* ---------- Agenda del médico ---------- */
@@ -680,172 +493,29 @@ on($('maSave'), 'click', async () => {
   $('maName').value = ''; $('maPhone').value = ''; toast('Cita guardada ✓'); loadAgenda();
 });
 
-/* ---------- Encuesta (formulario reutilizable) ---------- */
-function surveyHtml(d, opts) {
-  d = d || {}; opts = opts || {};
-  const field = f => {
-    const v = d[f.k], cls = f.full ? 'full' : '';
-    if (f.t === 'checks') return `<div class="${cls}"><label>${esc(f.l)}</label><div class="checks">${f.o.map(o => `<label><input type="checkbox" data-k="${f.k}" value="${esc(o)}" ${arr(v).indexOf(o) >= 0 ? 'checked' : ''}>${esc(o)}</label>`).join('')}</div></div>`;
-    if (f.t === 'check') return `<label class="cb-line ${cls}"><input type="checkbox" data-k="${f.k}" data-single="1" ${v ? 'checked' : ''}> ${esc(f.l)}</label>`;
-    if (f.t === 'select') return `<div class="${cls}"><label>${esc(f.l)}</label><select data-k="${f.k}"><option value="">—</option>${f.o.map(o => `<option ${v === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></div>`;
-    if (f.t === 'textarea') return `<div class="${cls}"><label>${esc(f.l)}</label><textarea data-k="${f.k}" rows="2">${esc(v || '')}</textarea></div>`;
-    return `<div class="${cls}"><label>${esc(f.l)}</label><input type="${f.t}" data-k="${f.k}" value="${esc(v || '')}" ${f.ro ? 'readonly' : ''} ${f.ph ? `placeholder="${esc(f.ph)}"` : ''} ${f.t === 'number' ? 'step="any" min="0"' : ''}></div>`;
-  };
-  return `<div class="survey">${SURVEY.map((s, i) => `<details class="sv-sec" ${s.open || opts.openAll ? 'open' : ''}><summary>${i + 1}. ${esc(s.sec)}</summary><div class="sv-in">${s.f.map(field).join('')}</div></details>`).join('')}
-    <p class="err sv-err"></p>
-    <div class="row">${(opts.buttons || []).map(b => `<button class="btn ${b.cls || 'btn-ghost'}" data-act="${b.act}" type="button">${b.label}</button>`).join('')}</div></div>`;
-}
-function readSurvey(root) {
-  const d = {};
-  $$('[data-k]', root).forEach(el => {
-    const k = el.dataset.k;
-    if (el.type === 'checkbox' && el.dataset.single) d[k] = el.checked;
-    else if (el.type === 'checkbox') { d[k] = d[k] || []; if (el.checked) d[k].push(el.value); }
-    else d[k] = el.value.trim();
-  });
-  return d;
-}
-function wireSurvey(root) {
-  const q = k => root.querySelector(`[data-k="${k}"]`);
-  const calc = () => { const t = Number(q('talla').value), p = Number(q('peso').value); q('imc').value = t > 50 && p > 10 ? (p / Math.pow(t / 100, 2)).toFixed(1) : ''; };
-  on(q('talla'), 'input', calc); on(q('peso'), 'input', calc); calc();
-  on(q('nacimiento'), 'change', () => { const a = ageFrom(q('nacimiento').value); if (a !== '') q('edad').value = a; });
-  root.addEventListener('change', e => {
-    const el = e.target; if (el.type !== 'checkbox' || el.dataset.single) return;
-    const group = $$(`input[data-k="${el.dataset.k}"]`, root), none = group.find(x => /^Ningun/.test(x.value));
-    if (!none) return;
-    if (el === none && el.checked) group.forEach(x => { if (x !== none) x.checked = false; });
-    else if (el !== none && el.checked) none.checked = false;
-  });
-}
-function patientSummary(d) {
-  d = d || {};
-  const items = [['Edad', d.edad || ageFrom(d.nacimiento)], ['Sexo', d.sexo], ['IMC', d.imc], ['Fototipo', fitzFrom(d)], ['Embarazo', d.embarazo]].filter(x => x[1]);
-  const lists = [['Padecimientos', d.padecimientos], ['Alergias', d.alergias], ['Medicamentos', d.meds], ['Previos', d.previos]].filter(x => arr(x[1]).length && arr(x[1])[0].indexOf('Ningun') !== 0);
-  return `<div class="kv">${items.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>` +
-    (lists.length ? `<div class="rep" style="margin-top:.8rem">${lists.map(([k, v]) => `<p><b style="color:var(--gold-2)">${esc(k)}:</b> ${esc(arr(v).join(', '))}</p>`).join('')}</div>` : '');
-}
-
-/* ---------- Pacientes ---------- */
-let searchT;
-async function searchPatients() {
-  $('ptList').innerHTML = '<p class="hint">Buscando…</p>';
-  try {
-    const list = await D.searchPatients($('ptSearch').value.trim());
-    $('ptList').innerHTML = list.length ? list.map(p => `<button class="list-item" data-pid="${esc(p.id)}" type="button"><span><b>${esc(p.nombre)}</b><br><small>${esc(p.telefono || 'sin teléfono')} · ${p.visitas} visita(s)</small></span><span class="hint">Abrir →</span></button>`).join('') : '<p class="hint">Sin resultados. Crea un paciente nuevo.</p>';
-  } catch (e) { $('ptList').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
-}
-on($('ptSearch'), 'input', () => { clearTimeout(searchT); searchT = setTimeout(searchPatients, 350); });
-on($('ptList'), 'click', e => { const b = e.target.closest('[data-pid]'); if (b) openPatient(b.dataset.pid); });
-on($('ptNew'), 'click', () => editPatient(null, {}));
-
-function backToList() { $('ptDetail').style.display = 'none'; $('ptListView').style.display = ''; searchPatients(); }
-async function openPatient(id) {
-  $('ptListView').style.display = 'none'; const box = $('ptDetail'); box.style.display = ''; box.innerHTML = '<p class="hint">Cargando expediente…</p>';
-  let r; try { r = await D.getPatient(id); } catch (e) { box.innerHTML = `<div class="banner bad">${esc(e.message)}</div><button class="btn btn-ghost" data-act="back" type="button">← Volver</button>`; on(box.querySelector('[data-act=back]'), 'click', backToList); return; }
-  const p = r.patient, d = p.datos || {};
-  box.innerHTML = `<div class="row" style="margin:0 0 1rem"><button class="btn btn-ghost btn-sm" data-act="back" type="button">← Pacientes</button></div>
-   <div class="panel"><div class="p-h" style="margin-bottom:.6rem"><div><span class="eyebrow">Historia clínica</span><h2>${esc(p.nombre)}</h2><p class="hint">${esc(d.telefono || p.telefono || '')} ${d.email ? '· ' + esc(d.email) : ''} · Alta: ${esc(String(p.creado || '').slice(0, 10))}</p></div>
-   <div class="row" style="margin:0"><button class="btn btn-gold btn-sm" data-act="model" type="button">✦ Nueva modelación</button><button class="btn btn-ghost btn-sm" data-act="edit" type="button">Editar encuesta</button><button class="btn btn-ghost btn-sm" data-act="print" type="button">🖨 Imprimir</button></div></div>
-   ${patientSummary(d)}${d.motivo ? `<p class="hint" style="margin-top:.8rem"><b>Motivo:</b> ${esc(d.motivo)}</p>` : ''}</div>
-   <h3 style="font-size:1.6rem;margin:1.6rem 0 .8rem">Visitas y modelaciones (${r.visits.length})</h3>
-   ${r.visits.length ? r.visits.map(v => visitCard(v)).join('') : '<p class="hint">Aún no hay visitas registradas.</p>'}`;
-  on(box.querySelector('[data-act=back]'), 'click', backToList);
-  on(box.querySelector('[data-act=edit]'), 'click', () => editPatient(p.id, d));
-  on(box.querySelector('[data-act=model]'), 'click', () => { startModelFor({ id: p.id, nombre: p.nombre, datos: d }); });
-  on(box.querySelector('[data-act=print]'), 'click', () => printHistory(p, r.visits));
-  $$('[data-photos]', box).forEach(b => on(b, 'click', async () => {
-    const v = r.visits.find(x => x.id === b.dataset.photos); b.disabled = true; b.textContent = 'Cargando…';
-    try { const [a, z] = await Promise.all([D.image(v.fotoAntes), D.image(v.fotoDespues)]); v._a = a; v._z = z; b.parentElement.querySelector('.imgs').innerHTML = (a ? `<img src="${a}" alt="Antes">` : '') + (z ? `<img src="${z}" alt="Modelación">` : '') || '<span class="hint">Sin fotos</span>'; b.remove(); }
-    catch (e) { b.disabled = false; b.textContent = 'Ver fotos'; toast(e.message, true); }
-  }));
-}
-function visitCard(v) {
-  const a = v.analisis || {};
-  return `<div class="visit"><b>${esc(String(v.fecha || '').slice(0, 10))} · ${esc(v.procedimiento || 'Consulta')}</b>
-    <p class="hint">${v.marca ? 'Producto: ' + esc(v.marca) + ' ' : ''}${v.cantidad ? esc(v.cantidad) + ' ' + esc(v.unidad || '') : ''} ${v.intensidad ? '· expectativa ' + esc(v.intensidad) : ''} ${v.plan && v.plan.total ? '· plan ' + fmt(v.plan.total) : ''}</p>
-    ${a.resumen ? `<p style="font-size:.88rem;color:var(--ivory-2);margin-top:.4rem">${esc(a.resumen)}</p>` : ''}
-    ${v.notas ? `<p class="hint">Notas: ${esc(v.notas)}</p>` : ''}
-    <div class="imgs"></div>${v.fotoAntes || v.fotoDespues ? `<button class="btn btn-ghost btn-sm" data-photos="${esc(v.id)}" type="button" style="margin-top:.6rem">Ver fotos</button>` : ''}</div>`;
-}
-function editPatient(id, d) {
-  $('ptListView').style.display = 'none'; const box = $('ptDetail'); box.style.display = '';
-  box.innerHTML = `<div class="row" style="margin:0 0 1rem"><button class="btn btn-ghost btn-sm" data-act="cancel" type="button">← Cancelar</button></div><div class="p-h"><div><span class="eyebrow">${id ? 'Editar' : 'Nuevo paciente'}</span><h2>Encuesta clínica</h2></div></div>` +
-    surveyHtml(d, { buttons: [{ act: 'save', label: 'Guardar expediente', cls: 'btn-gold' }, { act: 'saveModel', label: 'Guardar y modelar →' }] });
-  wireSurvey(box);
-  on(box.querySelector('[data-act=cancel]'), 'click', () => id ? openPatient(id) : backToList());
-  const save = async go => {
-    const datos = readSurvey(box);
-    if (!datos.nombre || datos.nombre.length < 2) { box.querySelector('.sv-err').textContent = 'El nombre es obligatorio.'; box.querySelector('[data-k=nombre]').focus(); return; }
-    $$('button[data-act]', box).forEach(b => b.disabled = true);
-    try {
-      const pid = await D.savePatient(id, datos); toast('Expediente guardado ✓');
-      if (go) startModelFor({ id: pid, nombre: datos.nombre, datos }); else openPatient(pid);
-    } catch (e) { box.querySelector('.sv-err').textContent = e.message; $$('button[data-act]', box).forEach(b => b.disabled = false); }
-  };
-  on(box.querySelector('[data-act=save]'), 'click', () => save(false));
-  on(box.querySelector('[data-act=saveModel]'), 'click', () => save(true));
-}
-
-/* ---------- Impresión ---------- */
-function printNow(html) { $('printArea').innerHTML = html; setTimeout(() => window.print(), 150); }
-function surveyPrint(d) {
-  return SURVEY.map(s => { const rows = s.f.map(f => { const v = d[f.k]; const t = Array.isArray(v) ? v.join(', ') : (v === true ? 'Sí' : v === false ? 'No' : v); return t ? `<tr><td style="width:38%"><b>${esc(f.l.replace(' *', ''))}</b></td><td>${esc(t)}</td></tr>` : ''; }).join(''); return rows ? `<h2>${esc(s.sec)}</h2><table>${rows}</table>` : ''; }).join('');
-}
-function printHistory(p, visits) {
-  const d = p.datos || {};
-  printNow(`<h1>Historia clínica — ${esc(p.nombre)}</h1><p>Dr. Javier Flores · Médico Cirujano · Céd. 14182373 · Impreso ${esc(mxNow().date)}</p>${surveyPrint(d)}
-   <h2>Visitas</h2>${visits.map(v => `<p><b>${esc(String(v.fecha).slice(0, 10))} — ${esc(v.procedimiento || '')}</b> ${v.marca ? '· ' + esc(v.marca) : ''} ${v.cantidad ? esc(v.cantidad) + ' ' + esc(v.unidad || '') : ''}<br>${esc((v.analisis && v.analisis.resumen) || '')}</p>${v._a ? `<img src="${v._a}">` : ''}${v._z ? `<img src="${v._z}">` : ''}`).join('') || '<p>Sin visitas.</p>'}`);
-}
-
 /* =================== MODELACIÓN IA =================== */
-const M = { patient: null, photos: {}, slot: 'frontal', before: '', after: '', engine: '', analysis: null, plan: null, alerts: [], L: null, view: 'frontal', saved: false };
+/* Nada de esto se guarda: las fotos viven solo en la memoria de esta pestaña. */
+const M = { photos: {}, slot: 'frontal', before: '', after: '', analysis: null, det: null, detP: null, L: null, view: 'frontal' };
 function wzGo(n) {
-  if (n >= 2 && !M.patient) return toast('Primero elige o registra al paciente.', true);
-  if (n >= 3 && !M.photos.frontal) return toast('Sube al menos la foto frontal.', true);
-  if (n === 4 && !M.before) return toast('Primero genera el análisis.', true);
+  if (n >= 3 && !M.photos.frontal) { n = 2; toast('Sube al menos la foto frontal.', true); }
+  if (n === 4 && !M.before) { n = 3; toast('Primero genera el análisis.', true); }
   $$('#wzSteps button').forEach(b => b.classList.toggle('on', Number(b.dataset.w) === n));
   $$('.wz').forEach(e => e.classList.toggle('on', e.id === 'wz' + n));
-  $$('.js-cur').forEach(e => e.innerHTML = M.patient ? `<span>Paciente: <b>${esc(M.patient.nombre)}</b></span><button class="btn btn-ghost btn-sm" data-wgo="1" type="button">Cambiar</button>` : '');
-  if (n === 3) renderAlerts();
   $('panel').scrollTop = 0;
 }
 on($('wzSteps'), 'click', e => { const b = e.target.closest('button[data-w]'); if (b) wzGo(Number(b.dataset.w)); });
 on($('vModel'), 'click', e => { const b = e.target.closest('[data-wgo]'); if (b) wzGo(Number(b.dataset.wgo)); });
-function resetModel() { M.photos = {}; M.before = ''; M.after = ''; M.analysis = null; M.plan = null; M.L = null; M.saved = false; $$('#wz2 .prev').forEach(p => p.innerHTML = '⬆ Subir foto o video'); $('report').innerHTML = '<p class="hint">Aparecerá después del análisis.</p>'; $('sugs').innerHTML = '<p class="hint">Aparecerá después del análisis.</p>'; }
-function startModelFor(p) { M.patient = p; resetModel(); showView('vModel'); $('wzSurvey').style.display = 'none'; wzGo(2); }
-
-let wzT;
-on($('wzSearch'), 'input', () => { clearTimeout(wzT); wzT = setTimeout(async () => {
-  const q = $('wzSearch').value.trim(); if (q.length < 2) { $('wzResults').innerHTML = ''; return; }
-  try { const list = await D.searchPatients(q); $('wzResults').innerHTML = list.length ? list.map(p => `<button class="list-item" data-pid="${esc(p.id)}" type="button"><span><b>${esc(p.nombre)}</b><br><small>${p.visitas} modelación(es)/visita(s)</small></span><span class="hint">Elegir →</span></button>`).join('') : '<p class="hint">No se encontró. Usa “Paciente nuevo”.</p>'; }
-  catch (e) { $('wzResults').innerHTML = `<div class="banner bad">${esc(e.message)}</div>`; }
-}, 350); });
-on($('wzResults'), 'click', async e => { const b = e.target.closest('[data-pid]'); if (!b) return; const r = await D.getPatient(b.dataset.pid); startModelFor({ id: r.patient.id, nombre: r.patient.nombre, datos: r.patient.datos || {} }); });
-on($('wzNew'), 'click', () => {
-  const box = $('wzSurvey'); box.style.display = '';
-  box.innerHTML = `<div class="p-h"><div><span class="eyebrow">Paciente nuevo</span><h2>Encuesta clínica previa</h2></div></div>` + surveyHtml({}, { buttons: [{ act: 'go', label: 'Guardar y continuar a fotos →', cls: 'btn-gold' }, { act: 'cancel', label: 'Cancelar' }] });
-  wireSurvey(box); box.scrollIntoView({ behavior: 'smooth' });
-  on(box.querySelector('[data-act=cancel]'), 'click', () => { box.style.display = 'none'; box.innerHTML = ''; });
-  on(box.querySelector('[data-act=go]'), 'click', async () => {
-    const datos = readSurvey(box);
-    if (!datos.nombre || datos.nombre.length < 2) { box.querySelector('.sv-err').textContent = 'El nombre es obligatorio.'; return; }
-    box.querySelector('[data-act=go]').disabled = true;
-    try { const id = await D.savePatient(null, datos); toast('Expediente creado ✓'); startModelFor({ id, nombre: datos.nombre, datos }); }
-    catch (err) { box.querySelector('.sv-err').textContent = err.message; box.querySelector('[data-act=go]').disabled = false; }
-  });
-});
-on($('wzQuick'), 'click', () => {
-  const box = $('wzSurvey'); box.style.display = '';
-  box.innerHTML = `<div class="panel" style="max-width:520px"><h4>Registro rápido</h4><label>Nombre completo</label><input type="text" id="qName" maxlength="80"><label>Teléfono (opcional)</label><input type="tel" id="qPhone" maxlength="14"><p class="err" id="qErr"></p><div class="row"><button class="btn btn-gold" id="qGo" type="button">Continuar →</button></div><p class="hint">Podrás completar la encuesta después desde “Pacientes”.</p></div>`;
-  $('qName').focus();
-  on($('qGo'), 'click', async () => {
-    const nombre = $('qName').value.trim(); if (nombre.length < 2) { $('qErr').textContent = 'Escribe el nombre.'; return; }
-    $('qGo').disabled = true;
-    try { const datos = { nombre, telefono: $('qPhone').value.replace(/\D/g, '') }; const id = await D.savePatient(null, datos); startModelFor({ id, nombre, datos }); }
-    catch (err) { $('qErr').textContent = err.message; $('qGo').disabled = false; }
-  });
-});
+function resetModel() {
+  M.photos = {}; M.before = ''; M.after = ''; M.analysis = null; M.det = null; M.detP = null; M.L = null; M.medidas = null; srcCache = {};
+  $$('#wz2 .prev').forEach(p => p.innerHTML = '⬆ Subir foto o video');
+  ['imgBefore', 'imgAfter', 'vwImg'].forEach(i => $(i).removeAttribute('src'));
+  $('imgBefore').style.display = 'none'; $('afterWrap').style.display = 'none'; $('empty').style.display = '';
+  ['handle', 'lb1', 'lb2', 'slider'].forEach(i => $(i).style.display = 'none');
+  $('ov').innerHTML = ''; $('ratios').innerHTML = '';
+  $('report').innerHTML = '<p class="hint">Aparecerá después del análisis.</p>'; $('sugs').innerHTML = '<p class="hint">Aparecerá después del análisis.</p>';
+  ['brand', 'qty', 'zones', 'notes'].forEach(i => $(i).value = '');
+}
+on($('wzReset'), 'click', () => { resetModel(); $$('#wzSteps button').forEach(b => b.classList.toggle('on', b.dataset.w === '2')); $$('.wz').forEach(e => e.classList.toggle('on', e.id === 'wz2')); toast('Listo: fotos anteriores descartadas.'); });
 
 /* ---------- fotos y video ---------- */
 function resizeData(src, max, q) {
@@ -853,6 +523,7 @@ function resizeData(src, max, q) {
 }
 function setPhoto(slot, data) {
   M.photos[slot] = data;
+  if (slot === 'frontal') { M.det = null; M.detP = window.JF_LOCAL ? JF_LOCAL.detect(data, 1280).catch(() => null) : Promise.resolve(null); }
   const p = document.querySelector(`#wz2 .prev[data-ph="${slot}"]`); p.innerHTML = `<img src="${data}" alt="${slot}">`;
   toast(`Foto ${slot} lista ✓`);
 }
@@ -874,44 +545,19 @@ on($('wz2Next'), 'click', () => wzGo(3));
 /* ---------- procedimiento ---------- */
 $$('#intensity button').forEach(b => on(b, 'click', () => { $$('#intensity button').forEach(x => x.classList.remove('on')); b.classList.add('on'); }));
 function opts() { return { id: $('treat').value, lvl: (document.querySelector('#intensity .on') || {}).dataset.v || 'moderado', brand: $('brand').value.trim(), qty: $('qty').value.trim(), unit: $('unit').value, zones: $('zones').value.trim(), notes: $('notes').value.trim() }; }
-function renderAlerts() { const o = opts(); M.alerts = clinicalAlerts(M.patient && M.patient.datos, o.id, o); $('alerts').innerHTML = M.alerts.map(a => `<div class="alert ${a.lvl}"><b>${a.lvl === 'alto' ? '⛔ Alto' : a.lvl === 'medio' ? '⚠ Precaución' : 'ℹ Nota'}:</b> ${esc(a.txt)}</div>`).join(''); }
-['treat', 'brand', 'qty'].forEach(id => on($(id), 'change', renderAlerts));
 
-/* ---------- IA: Gemini (análisis) ---------- */
-const GEM = 'https://generativelanguage.googleapis.com/v1beta/models/';
-const textModel = () => localStorage.getItem('jf_txt') || C.MODELO_TEXTO || 'gemini-flash-latest';
-const imgModelG = () => localStorage.getItem('jf_img') || C.MODELO_IMAGEN_GEMINI;
-async function gem(model, parts, cfg) {
-  const body = { contents: [{ role: 'user', parts }], generationConfig: cfg || {} };
-  if (SERVER) return (await api('gemini', { model, body }, true)).data;
-  const key = localStorage.getItem('jf_key');
-  if (!key) throw new Error('Falta la API key de Gemini. Ve a ⚙ Ajustes, pega tu clave (empieza con AIza) y toca Guardar.');
-  let r; try { r = await fetch(GEM + model + ':generateContent', { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key }, body: JSON.stringify(body) }); }
-  catch (e) { throw new Error('Sin conexión con Google Gemini.'); }
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j.error && j.error.message) || ('Error ' + r.status));
-  return j;
-}
-function gemText(j) { const c = ((j && j.candidates) || [])[0]; if (!c || !c.content) { const why = c && c.finishReason ? ' (' + c.finishReason + ')' : ''; throw new Error('La IA no devolvió respuesta' + why); } return (c.content.parts || []).filter(p => p.text && !p.thought).map(p => p.text).join(''); }
-function parseJSON(t) { const s = String(t || '').replace(/```json|```/g, '').trim(); try { return JSON.parse(s); } catch (e) { const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1)); throw new Error('La respuesta de la IA no tiene el formato esperado.'); } }
-const img64 = d => ({ inline_data: { mime_type: 'image/jpeg', data: d.split(',')[1] } });
+/* ---------- IA EN CASCADA ----------
+   Orden: motores en la nube (los elige y encadena el servidor) → motor local del navegador.
+   Si uno falla se usa el siguiente sin mostrar avisos; el motor local siempre responde. */
+const AI_TIMEOUT = 150000;
+function parseJSON(t) { const s = String(t || '').replace(/```json|```/g, '').trim(); try { return JSON.parse(s); } catch (e) { const a = s.indexOf('{'), b = s.lastIndexOf('}'); if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1)); throw new Error('formato'); } }
 
-function patientContext(d) {
-  d = d || {};
-  const L = (k, lab) => { const v = d[k]; const t = Array.isArray(v) ? v.join(', ') : v; return t ? `- ${lab}: ${t}` : ''; };
-  return [L('edad', 'Edad'), L('sexo', 'Sexo'), L('talla', 'Talla cm'), L('peso', 'Peso kg'), L('imc', 'IMC'), L('padecimientos', 'Padecimientos'), L('padecimientosOtros', 'Otros antecedentes'), L('alergias', 'Alergias'), L('alergiasOtras', 'Otras alergias'), L('meds', 'Medicamentos'), L('medsDetalle', 'Detalle medicamentos'), L('embarazo', 'Embarazo/lactancia'), L('tabaco', 'Tabaquismo'), L('sol', 'Exposición solar'), L('fps', 'Protector solar'), L('skincare', 'Rutina de piel'), L('previos', 'Tratamientos estéticos previos'), L('previosDetalle', 'Detalle previos'), L('complicaciones', 'Complicaciones previas'), L('fitzq', 'Fitzpatrick autorreporte'), L('tipoPiel', 'Tipo de piel'), L('pielPreocupa', 'Preocupaciones de piel'), L('motivo', 'Motivo de consulta'), L('zonas', 'Zonas a mejorar'), L('cambio', 'Cambio deseado'), L('evento', 'Evento próximo'), L('presupuesto', 'Presupuesto'), L('preocupacion', 'Preocupación excesiva por apariencia')].filter(Boolean).join('\n') || '- Sin encuesta registrada (paciente rápido).';
-}
 function analysisPrompt(t, o, photoList) {
   return `Actúa como mi DERMATÓLOGO EXPERTO y MÉDICO ESTÉTICO EXPERTO. Soy el Dr. Javier Flores (médico cirujano, medicina estética). Ayúdame a identificar TODO, desde lo más simple hasta lo que se le podría escapar a un experto. Sé objetivo, técnico, prudente y realista.
 
 FOTOS ADJUNTAS (en este orden): ${photoList.join(', ')}.
 PROCEDIMIENTO PLANEADO: ${t.n} (${t.d}). Expectativa elegida: ${o.lvl}.
-PRODUCTO: ${o.brand || 'NO INDICADO'} · CANTIDAD: ${o.qty ? o.qty + ' ' + o.unit : 'NO INDICADA'}${o.zones ? ' · Zonas/técnica: ' + o.zones : ''}${o.notes ? '\nNOTAS DEL MÉDICO: ' + o.notes : ''}
-
-DATOS DEL PACIENTE (encuesta):
-${patientContext(M.patient && M.patient.datos)}
-
-ALERTAS YA DETECTADAS POR REGLAS: ${M.alerts.map(a => a.txt).join(' | ') || 'ninguna'}
+PRODUCTO: ${o.brand || 'NO INDICADO'} · CANTIDAD: ${o.qty ? o.qty + ' ' + o.unit : 'NO INDICADA'}${o.zones ? ' · Zonas/técnica: ' + o.zones : ''}${o.notes ? '\nINDICACIONES DEL MÉDICO: ' + o.notes : ''}
 
 LINEAMIENTOS OBLIGATORIOS:
 1. Mide la estructura facial: divide la cara en TERCIOS (trichion–glabela–subnasal–mentón) para simetría vertical; evalúa la LÍNEA MEDIA. Para la simetría HORIZONTAL aplica los QUINTOS FACIALES sobre la foto FRONTAL: el ancho de la cara (de borde lateral a borde lateral a la altura de los ojos) se divide en 5 anchos de ~20% cada uno: 1º lateral derecho (borde de la cara a exocanto), 2º ocular derecho (exocanto a endocanto), 3º central (endocanto a endocanto, comparado con el ancho nasal en las alas), 4º ocular izquierdo y 5º lateral izquierdo. Reporta cada quinto en %, la simetría horizontal (hemicara menor / mayor respecto a la línea media, en %), qué hemicara es dominante, si el ancho nasal coincide con la distancia intercantal, y qué implica para el tratamiento (p. ej. asimetría de volumen malar o mandibular, mentón desviado). Derecha e izquierda son del PACIENTE (el lado derecho del paciente queda a la izquierda de la imagen). Si la foto no es frontal neutra, dilo en lugar de inventar valores.
@@ -925,7 +571,7 @@ LINEAMIENTOS OBLIGATORIOS:
 9. Si crees que hay otro procedimiento que podemos agregar a ese protocolo, sugiérelo.
 10. Aplica estos CÁNONES DE BELLEZA y reporta cuáles cumple: ${CANONES.map((c, i) => (i + 1) + ') ' + c).join(' ')}
 
-Sugerencias SOLO de este catálogo (usa el id exacto): ${ALL.filter(i => i.m).map(i => i.id + '=' + i.n + ' ' + fmt(i.p)).join('; ')}.
+Sugerencias SOLO de este catálogo (usa el id exacto): ${ALL.filter(i => i.m).map(i => i.id + '=' + i.n).join('; ')}. NO incluyas precios ni costos en ninguna parte.
 
 Coordenadas: x e y de 0 a 1000 relativos a la foto FRONTAL (x=0 borde izquierdo de la imagen, y=0 borde superior).
 Responde SOLO un JSON válido en español con esta forma exacta:
@@ -944,54 +590,45 @@ Responde SOLO un JSON válido en español con esta forma exacta:
 "protocolo":[{"orden":1,"tercio":"superior|medio|inferior|cuello|piel","procedimiento":"","detalle":""}],
 "sugerencias":[{"id":"","why":""}],"sesiones":"","preguntas_al_medico":[""]}`;
 }
+async function cloudAnalysis(t, o) {
+  const images = [], list = [];
+  for (const [k, lab] of [['frontal', 'FRONTAL'], ['perfil', 'PERFIL LATERAL'], ['oblicua', 'OBLICUA 3/4']]) { if (M.photos[k]) { images.push((await resizeData(M.photos[k], 1024, .85)).data); list.push(lab); } }
+  const r = await api('aiText', { prompt: analysisPrompt(t, o, list), images, json: true }, true, AI_TIMEOUT);
+  const a = parseJSON(r.text); if (!a || typeof a !== 'object' || Array.isArray(a)) throw new Error('formato');
+  return a;
+}
+function emptyAnalysis(t) {
+  return { _local: true, resumen: `No se detectó un rostro de frente en la foto frontal, por lo que las medidas automáticas no están disponibles. Usa una foto de frente, con buena luz y el rostro completo, o coloca las líneas manualmente en el visor. Procedimiento planeado: ${t.n}.`, calidad_foto: 'Se requiere una foto frontal con el rostro completo.', perfil: { evaluado: false } };
+}
 async function analyze(t, o) {
-  const parts = [{ text: '' }], list = [];
-  [['frontal', 'FRONTAL'], ['perfil', 'PERFIL LATERAL'], ['oblicua', 'OBLICUA 3/4']].forEach(([k, lab]) => { if (M.photos[k]) { parts.push(img64(M.photos[k])); list.push(lab); } });
-  parts[0].text = analysisPrompt(t, o, list);
-  const j = await gem(textModel(), parts, { responseMimeType: 'application/json', temperature: 0.2 });
-  return parseJSON(gemText(j));
+  let a = null;
+  if (SERVER) { try { a = await cloudAnalysis(t, o); } catch (e) { console.info('Análisis: se usa el motor local.'); } }
+  if (M.det && window.JF_LOCAL) {
+    if (!a) a = JF_LOCAL.report(M.det, t, o);
+    a.landmarks = JF_LOCAL.landmarks(M.det);          // medidas reales sobre el rostro detectado
+    a.zonas_peligro = JF_LOCAL.dangerZones(M.det);
+    a._medido = true;
+  }
+  return a || emptyAnalysis(t);
 }
 
-/* ---------- IA: imagen (Cloudflare gratis → Gemini → simulación local) ---------- */
 function imagePrompt(t, o) {
   return `Edit this clinical facial photograph to show the realistic expected result AFTER this aesthetic-medicine treatment: ${t.n}.
 CLINICAL INSTRUCTIONS: ${MODEL[t.id] || 'Subtle natural improvement of the treated area only.'}
-INTENSITY: ${INT[o.lvl]}${o.brand || o.qty ? `\nPRODUCT: ${o.brand} ${o.qty ? o.qty + ' ' + o.unit : ''} (scale the change to this amount).` : ''}${o.zones ? '\nZONES: ' + o.zones : ''}
+INTENSITY: ${INT[o.lvl]}${o.brand || o.qty ? `\nPRODUCT: ${o.brand} ${o.qty ? o.qty + ' ' + o.unit : ''} (scale the change to this amount).` : ''}${o.zones ? '\nZONES: ' + o.zones : ''}${o.notes ? '\nDOCTOR NOTES: ' + o.notes : ''}
 STRICT RULES: same person and identity, same pose, angle, framing, lighting, background, hair, clothing and camera. Photorealistic skin with natural pores. Only modify the anatomical areas affected by this treatment. No makeup, no beauty filter, no text, no watermark.`;
 }
-async function cfImage(prompt) {
-  if (!SERVER) throw new Error('requiere el servidor de Google conectado');
-  const small = await resizeData(M.photos.frontal, 512, .9);
+function checkImage(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => (im.width > 64 && im.height > 64 ? res(src) : rej(new Error('imagen vacía'))); im.onerror = () => rej(new Error('imagen ilegible')); im.src = src; }); }
+async function cloudImage(prompt) {
+  const small = await resizeData(M.photos.frontal, 511, .9);     // entrada < 512 px: mantiene el uso dentro de la cuota gratuita
   const s = 1024 / Math.max(small.w, small.h);
-  const r = await api('cfImage', { prompt, image: small.data, width: Math.round(small.w * s / 16) * 16, height: Math.round(small.h * s / 16) * 16 }, true);
-  return r.image;
-}
-async function gemImage(prompt) {
-  const j = await gem(imgModelG(), [{ text: prompt }, img64(M.photos.frontal)], { responseModalities: ['TEXT', 'IMAGE'] });
-  const parts = (((j.candidates || [])[0] || {}).content || {}).parts || [];
-  const p = parts.find(x => x.inlineData || x.inline_data); const d = p && (p.inlineData || p.inline_data);
-  if (!d) throw new Error('no devolvió imagen (posible filtro de seguridad)');
-  return `data:${d.mimeType || d.mime_type || 'image/png'};base64,${d.data}`;
-}
-function localSim(lvl) {
-  return new Promise(res => { const im = new Image(); im.onload = () => {
-    const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; const x = c.getContext('2d');
-    const k = { sutil: .3, moderado: .5, marcado: .7 }[lvl] || .5; x.drawImage(im, 0, 0);
-    const b = document.createElement('canvas'); const sc = .25; b.width = Math.max(1, im.width * sc); b.height = Math.max(1, im.height * sc); b.getContext('2d').drawImage(im, 0, 0, b.width, b.height);
-    x.globalAlpha = k * .55; x.imageSmoothingQuality = 'high'; x.drawImage(b, 0, 0, c.width, c.height);
-    x.globalAlpha = .08 * k; x.fillStyle = '#fff2e6'; x.fillRect(0, 0, c.width, c.height);
-    res(c.toDataURL('image/jpeg', .92)); }; im.src = M.photos.frontal; });
+  const r = await api('aiImage', { prompt, image: small.data, width: Math.round(small.w * s / 16) * 16, height: Math.round(small.h * s / 16) * 16 }, true, AI_TIMEOUT);
+  if (!/^data:image\/(jpeg|png|webp);base64,/.test(String(r.image || ''))) throw new Error('imagen inválida');
+  return checkImage(r.image);
 }
 async function modelImage(t, o) {
-  const prompt = imagePrompt(t, o), sel = $('engine').value, errs = [];
-  const order = sel === 'auto' ? (SERVER ? ['cf', 'gemini'] : ['gemini']) : (sel === 'local' ? [] : [sel]);
-  for (const e of order) {
-    try {
-      if (e === 'cf') return { src: await cfImage(prompt), engine: 'Cloudflare FLUX.2 (gratis)' };
-      if (e === 'gemini') return { src: await gemImage(prompt), engine: 'Google Gemini imagen' };
-    } catch (err) { errs.push((e === 'cf' ? 'Cloudflare' : 'Gemini imagen') + ': ' + err.message); }
-  }
-  return { src: await localSim(o.lvl), engine: 'Simulación local básica (solo piel, no anatómica)', note: errs.join(' · ') };
+  if (SERVER) { try { return { src: await cloudImage(imagePrompt(t, o)) }; } catch (e) { console.info('Imagen: se usa el motor local.'); } }
+  return { src: await JF_LOCAL.simulate(M.photos.frontal, t.id, o.lvl, M.det) };
 }
 
 /* ---------- ejecutar ---------- */
@@ -1002,32 +639,29 @@ function setSlider(v) { $('afterWrap').style.clipPath = `inset(0 0 0 ${v}%)`; $(
 on($('slider'), 'input', e => setSlider(e.target.value));
 
 let running = false;
+function busy(b) { $('run').disabled = $('runAna').disabled = $('regen').disabled = b; $('loader').classList.toggle('on', b); }
 async function run(withImage) {
   if (running) return; if (!M.photos.frontal) return toast('Sube la foto frontal.', true);
-  running = true; const o = opts(), t = byId(o.id); renderAlerts();
-  $('run').disabled = $('runAna').disabled = $('regen').disabled = true;
-  M.before = M.photos.frontal; M.saved = false; if (withImage) M.after = '';
-  wzGo(4); showBefore(M.before); $('loader').classList.add('on'); $('loadtxt').textContent = withImage ? 'Analizando y generando modelación…' : 'Analizando rostro y piel…'; $('engineUsed').textContent = '';
-  $('report').innerHTML = '<p class="hint">Analizando con IA… (puede tardar hasta 1 minuto)</p>';
+  running = true; const o = opts(), t = byId(o.id);
+  M.before = M.photos.frontal; if (withImage) M.after = '';
+  wzGo(4); showBefore(M.before); busy(true); $('loadtxt').textContent = withImage ? 'Analizando y generando modelación…' : 'Analizando rostro…';
+  $('report').innerHTML = '<p class="hint">Analizando… (puede tardar hasta 1 minuto)</p>';
   initViewer();
   try {
+    try { M.det = await M.detP; } catch (e) { M.det = null; }
     const tasks = [analyze(t, o)]; if (withImage) tasks.push(modelImage(t, o));
     const [ana, img] = await Promise.allSettled(tasks);
-    if (img) {
-      if (img.status === 'fulfilled') { M.after = img.value.src; M.engine = img.value.engine; showAfter(M.after); $('engineUsed').textContent = 'Motor: ' + img.value.engine + (img.value.note ? ' — ' + img.value.note : ''); }
-      else { $('engineUsed').textContent = 'No se pudo generar la imagen: ' + img.reason.message; }
-    } else if (M.after) showAfter(M.after);
-    if (ana.status === 'fulfilled') { M.analysis = ana.value; renderReport(); applyLandmarks(); }
-    else { M.analysis = null; $('report').innerHTML = `<div class="banner bad">Análisis IA no disponible: ${esc(ana.reason.message)}</div><p class="hint">Las alertas clínicas, las medidas manuales y los filtros siguen disponibles.</p>`; }
-    renderPlan(); renderViewerOptions(); renderViewer();
-  } finally { running = false; $('run').disabled = $('runAna').disabled = $('regen').disabled = false; $('loader').classList.remove('on'); }
+    if (img && img.status === 'fulfilled') { M.after = img.value.src; showAfter(M.after); } else if (M.after) showAfter(M.after);
+    M.analysis = ana.status === 'fulfilled' ? ana.value : emptyAnalysis(t);
+    renderReport(); applyLandmarks(); renderPlan(); renderViewerOptions(); renderViewer();
+  } finally { running = false; busy(false); }
 }
 on($('run'), 'click', () => run(true));
 on($('runAna'), 'click', () => run(false));
 on($('regen'), 'click', async () => {
-  if (!M.photos.frontal) return; const o = opts(), t = byId(o.id); $('regen').disabled = true; $('loader').classList.add('on'); $('loadtxt').textContent = 'Generando otra modelación…';
-  try { const r = await modelImage(t, o); M.after = r.src; M.engine = r.engine; M.saved = false; showAfter(r.src); $('engineUsed').textContent = 'Motor: ' + r.engine + (r.note ? ' — ' + r.note : ''); renderViewerOptions(); }
-  finally { $('regen').disabled = false; $('loader').classList.remove('on'); }
+  if (!M.photos.frontal || running) return; const o = opts(), t = byId(o.id); running = true; busy(true); $('loadtxt').textContent = 'Generando otra modelación…';
+  try { const r = await modelImage(t, o); M.after = r.src; showAfter(r.src); renderViewerOptions(); }
+  finally { running = false; busy(false); }
 });
 
 /* ---------- reporte ---------- */
@@ -1042,11 +676,12 @@ function renderReport() {
    <h5>Línea media</h5><p>${esc(a.linea_media || '—')}</p>
    <h5>Perfil y ángulos faciales</h5>${pf.evaluado === false && !pf.nasolabial ? `<p class="hint">${esc(pf.interpretacion || 'Sin foto de perfil: no evaluable.')}</p>` : `<table><tr><th>Nasofrontal</th><th>Nasolabial</th><th>Mentocervical</th></tr><tr><td>${esc(pf.nasofrontal || '—')}</td><td>${esc(pf.nasolabial || '—')}</td><td>${esc(pf.mentocervical || '—')}</td></tr></table><p>Línea E: ${esc(pf.linea_e || '—')} · Mentón: ${esc(pf.proyeccion_menton || '—')}</p><p>${esc(pf.interpretacion || '')}</p>`}
    <h5>Cánones de belleza</h5>${arr(a.canones).length ? `<table>${arr(a.canones).map(c => `<tr><td>${esc(c.canon)}</td><td style="white-space:nowrap;color:${/no cumple/i.test(c.resultado) ? '#ff9aa6' : /cumple/i.test(c.resultado) ? '#7ef0a8' : 'var(--muted)'}">${esc(c.resultado)}</td><td class="hint">${esc(c.comentario || '')}</td></tr>`).join('')}</table>` : '<p class="hint">—</p>'}
-   <h5>Piel</h5><p>${esc([p.fitzpatrick_justificacion, p.glogau_justificacion, p.textura, p.pigmentacion, p.vascular].filter(Boolean).join(' · ') || '—')}</p>
+   ${a._local ? '' : `<h5>Piel</h5><p>${esc([p.fitzpatrick_justificacion, p.glogau_justificacion, p.textura, p.pigmentacion, p.vascular].filter(Boolean).join(' · ') || '—')}</p>
    ${arr(p.arrugas).length ? `<table><tr><th>Zona</th><th>Tipo</th><th>Grado</th></tr>${arr(p.arrugas).map(w => `<tr><td>${esc(w.zona)}</td><td>${esc(w.tipo)}</td><td>${esc(w.grado)}</td></tr>`).join('')}</table>` : ''}
    <h5>Diagnósticos dermatológicos</h5>${arr(a.diagnosticos).length ? `<ul>${arr(a.diagnosticos).map(d => `<li><b>${esc(d.dx)}</b> (${esc(d.certeza || '')}) — ${esc(d.sugerencia || '')}</li>`).join('')}</ul>` : '<p class="hint">Sin hallazgos relevantes.</p>'}
    <h5>Interrogatorio dirigido sugerido</h5>${li(a.interrogatorio_dirigido)}
    <h5>Volumen / bioestimulación</h5><p>${v.perdida ? '<b style="color:var(--gold-2)">Pérdida de volumen detectada.</b> ' : ''}${esc([arr(v.zonas).join(', '), v.recomendacion].filter(Boolean).join(' — ') || '—')}</p>
+`}
    <h5>Zonas de peligro</h5>${arr(a.zonas_peligro).length ? `<ul>${arr(a.zonas_peligro).map(z => `<li><b style="color:${z.tipo === 'toxina' ? '#ff9aa6' : '#ffc77a'}">${z.tipo === 'toxina' ? 'Toxina' : 'AH'} · ${esc(z.nombre)}</b> — ${esc(z.precaucion || '')}</li>`).join('')}</ul>` : '<p class="hint">—</p>'}
    <h5>Advertencias</h5>${li(a.advertencias)}
    <h5>Expectativa razonable</h5><p>${esc(a.expectativa || '—')}</p>
@@ -1075,18 +710,17 @@ function quintosBlock() {
     rows = names.map((n, i) => `<tr><td>${n}</td><td>—</td><td>20%</td><td class="hint">${esc(ai[i] || '—')}</td></tr>`).join('');
   }
   const txt = [qu.simetria_horizontal ? 'Simetría horizontal estimada por IA: ' + qu.simetria_horizontal + '.' : '', qu.hemicara_dominante ? 'Hemicara dominante: ' + qu.hemicara_dominante + '.' : '', qu.ancho_nasal_vs_intercantal ? 'Ancho nasal vs. intercantal: ' + qu.ancho_nasal_vs_intercantal + '.' : '', qu.descripcion, qu.interpretacion].filter(Boolean).join(' ');
-  return `<table><tr><th>Quinto</th><th>Medido</th><th>Ideal</th><th>Estimación IA</th></tr>${rows}</table>${extra}<p>${esc(txt || '—')}</p>${qu.implicaciones_tratamiento ? `<p><b>Implicación para el tratamiento:</b> ${esc(qu.implicaciones_tratamiento)}</p>` : ''}<p class="hint">Medido = líneas del visor (arrástralas para corregirlas y las cifras se actualizan). Referencia orientativa; confirma con tu exploración.</p>`;
+  return `<table><tr><th>Quinto</th><th>Medido</th><th>Ideal</th><th>Estimación</th></tr>${rows}</table>${extra}<p>${esc(txt || '—')}</p>${qu.implicaciones_tratamiento ? `<p><b>Implicación para el tratamiento:</b> ${esc(qu.implicaciones_tratamiento)}</p>` : ''}<p class="hint">Medido = líneas del visor (arrástralas para corregirlas y las cifras se actualizan). Referencia orientativa; confirma con tu exploración.</p>`;
 }
 function renderPlan() {
   const o = opts(), main = byId(o.id), a = M.analysis || {};
   let list = arr(a.sugerencias).filter(s => s && byId(s.id) && s.id !== o.id && s.id !== 'valoracion').slice(0, 4);
   if (!list.length) list = (COMBO[o.id] || []).map(id => ({ id, why: '' }));
-  const items = [{ id: main.id, n: main.n, p: main.p, why: 'Procedimiento seleccionado' }].concat(list.map(s => { const it = byId(s.id); return { id: it.id, n: it.n, p: it.p, why: s.why || it.d }; }));
-  const total = items.reduce((s, i) => s + i.p, 0); M.plan = { items, total };
+  const items = [{ n: main.n, why: 'Procedimiento seleccionado' }].concat(list.map(s => { const it = byId(s.id); return { n: it.n, why: s.why || it.d }; }));
   const proto = arr(a.protocolo).filter(x => x && x.procedimiento);
   $('sugs').innerHTML = (proto.length ? `<div class="rep"><h5 style="margin-top:0">Orden del protocolo (superior → medio → inferior → cuello)</h5><ul>${proto.map(x => `<li><b>${esc(x.orden || '')}. ${esc(x.procedimiento)}</b> <span class="hint">(${esc(x.tercio || '')})</span> — ${esc(x.detalle || '')}</li>`).join('')}</ul>${a.sesiones ? `<p class="hint">Sesiones / duración: ${esc(a.sesiones)}</p>` : ''}</div>` : '') +
-    items.map((i, k) => `<div class="sug"><div><b>${esc(i.n)}${k === 0 ? ' <span style="color:var(--gold)">· seleccionado</span>' : ''}</b><span>${esc(i.why)}</span></div><strong>${fmt(i.p)}</strong></div>`).join('') +
-    `<div class="total"><span>Inversión estimada del plan</span><strong>${fmt(total)}</strong></div><p class="fine">Precios de referencia, sujetos a valoración médica.</p>`;
+    items.map((i, k) => `<div class="sug"><div><b>${esc(i.n)}${k === 0 ? ' <span style="color:var(--gold)">· seleccionado</span>' : ''}</b><span>${esc(i.why)}</span></div></div>`).join('') +
+    `<p class="fine">Plan orientativo, sujeto a valoración médica.</p>`;
 }
 
 /* ---------- visor: tercios, quintos, línea media, zonas de peligro y filtros ---------- */
@@ -1146,7 +780,7 @@ function renderRatios() {
   M.medidas = { ancho: +W.toFixed(2), central: +(vs[3] - vs[2]).toFixed(2), tercios: ter.map(x => +x.toFixed(1)), quintos: qui.map(x => +x.toFixed(1)), simetria: left > 0 && right > 0 ? +(Math.min(left, right) / Math.max(left, right) * 100).toFixed(1) : null };
   $('ratios').innerHTML = `<div><b>Tercios</b> (ideal 33.3%): superior ${dev(ter[0], 33.3)} · medio ${dev(ter[1], 33.3)} · inferior ${dev(ter[2], 33.3)}</div>
    <div><b>Quintos</b> (ideal 20%): ${qui.map((q, i) => `${i + 1}º ${dev(q, 20)}`).join(' · ')}</div>
-   <div><b>Simetría horizontal</b> (hemicara menor/mayor): ${M.medidas.simetria !== null ? M.medidas.simetria + '%' : '—'}${M.analysis && M.analysis.landmarks ? ' · líneas colocadas por IA, ajústalas si es necesario' : ' · coloca las líneas manualmente'}</div>`;
+   <div><b>Simetría horizontal</b> (hemicara menor/mayor): ${M.medidas.simetria !== null ? M.medidas.simetria + '%' : '—'}${M.analysis && M.analysis._medido ? ' · líneas colocadas sobre el rostro detectado; ajústalas si es necesario' : M.analysis && M.analysis.landmarks ? ' · líneas estimadas; ajústalas si es necesario' : ' · coloca las líneas manualmente'}</div>`;
   const qb = $('quintosBox'); if (qb) qb.innerHTML = quintosBlock();
 }
 let drag = null;
@@ -1198,85 +832,55 @@ function applyFilter(src, f) {
   }; im.onerror = () => res(src); im.src = src; });
 }
 
-/* ---------- guardar, descargar, imprimir ---------- */
-on($('saveVisit'), 'click', async () => {
-  if (!M.patient || !M.before) return toast('Primero genera un análisis.', true);
-  if (M.saved) return toast('Esta modelación ya está guardada.');
-  const o = opts(), t = byId(o.id), b = $('saveVisit'); b.disabled = true; b.textContent = 'Guardando…';
-  try {
-    const before = (await resizeData(M.before, 900, .85)).data, after = M.after ? (await resizeData(M.after, 900, .85)).data : '';
-    const visit = { pacienteId: M.patient.id, fecha: new Date().toISOString(), procedimientoId: t.id, procedimiento: t.n, intensidad: o.lvl, marca: o.brand, cantidad: o.qty, unidad: o.unit, zonas: o.zones, notas: o.notes, motor: M.engine || '', alertas: M.alerts.map(a => a.lvl + ': ' + a.txt), analisis: M.analysis || {}, plan: M.plan || null, medidas: M.medidas || null };
-    await D.saveVisit(visit, before, after); M.saved = true; toast('Guardado en la historia clínica de ' + M.patient.nombre + ' ✓');
-  } finally { b.disabled = false; b.textContent = '💾 Guardar en historia clínica'; }
-});
+/* ---------- descargar comparativo ---------- */
 on($('dl'), 'click', () => {
   if (!M.after) return toast('Aún no hay modelación.', true);
   const a = new Image(), b = new Image(); let n = 0;
   const go = () => { if (++n < 2) return; const h = 900, wa = a.width * h / a.height, wb = b.width * h / b.height; const c = document.createElement('canvas'); c.width = wa + wb; c.height = h + 70; const x = c.getContext('2d');
     x.fillStyle = '#0d0b0c'; x.fillRect(0, 0, c.width, c.height); x.drawImage(a, 0, 0, wa, h); x.drawImage(b, wa, 0, wb, h); x.fillStyle = '#e8d6aa'; x.font = '22px sans-serif';
     x.fillText('ANTES', 20, h + 30); x.fillText('MODELACIÓN IA — ' + byId(opts().id).n, wa + 20, h + 30); x.font = '14px sans-serif'; x.fillStyle = '#a69a8c'; x.fillText('Dr. Javier Flores · La modelación es ilustrativa y no asegura el resultado exacto.', 20, h + 56);
-    const l = document.createElement('a'); l.download = 'modelacion-' + norm(M.patient ? M.patient.nombre : 'paciente').replace(/[^a-z0-9]+/g, '-') + '.jpg'; l.href = c.toDataURL('image/jpeg', .9); document.body.appendChild(l); l.click(); l.remove(); };
+    const l = document.createElement('a'); l.download = 'modelacion-' + mxNow().date + '.jpg'; l.href = c.toDataURL('image/jpeg', .9); document.body.appendChild(l); l.click(); l.remove(); };
   a.onload = go; b.onload = go; a.src = M.before; b.src = M.after;
-});
-on($('printVisit'), 'click', () => {
-  if (!M.before) return toast('Primero genera un análisis.', true);
-  const o = opts(), t = byId(o.id);
-  printNow(`<h1>Análisis y modelación — ${esc(M.patient ? M.patient.nombre : '')}</h1><p>${esc(mxNow().date)} · ${esc(t.n)} · ${esc(o.brand)} ${esc(o.qty)} ${esc(o.qty ? o.unit : '')} · Dr. Javier Flores, Céd. 14182373</p>
-   <img src="${M.before}">${M.after ? `<img src="${M.after}">` : ''}
-   <h2>Alertas clínicas</h2><ul>${M.alerts.map(a => `<li>${esc(a.txt)}</li>`).join('')}</ul>
-   <h2>Medidas</h2><p>${esc($('ratios').innerText)}</p>
-   <h2>Impresión diagnóstica</h2>${$('report').innerHTML}<h2>Plan</h2>${$('sugs').innerHTML}
-   <p><i>La modelación es una aproximación ilustrativa generada por IA y no garantiza el resultado.</i></p>`);
 });
 
 /* ---------- ajustes ---------- */
 async function renderStatus(ev) {
-  const test = !!(ev && ev.type === 'click');
-  const box = $('sysStatus'); const lines = [`<div><b>Modo:</b> ${SERVER ? 'Servidor de Google conectado (agenda y expedientes en la nube)' : 'Dispositivo (sin servidor)'}</div>`];
-  $('localKeys').style.display = SERVER ? 'none' : ''; $('serverKeys').style.display = SERVER ? '' : 'none';
-  const ok = t => `<span style="color:#7ef0a8">${t}</span>`, bad = t => `<span style="color:#ff9aa6">${t}</span>`;
-  if (SERVER) {
-    box.innerHTML = lines.join('') + `<div>${test ? 'Probando Gemini y Cloudflare…' : 'Comprobando servidor…'}</div>`;
-    try {
-      const s = await api('status', test ? { test: true, model: textModel() } : {}, true);
-      const g = !s.gemini ? bad('✗ falta la clave: pégala abajo en “Conectar la IA”') : s.geminiTest === 'ok' ? ok('✓ conectada y responde') : s.geminiTest === 'error' ? bad('✗ ' + esc(s.geminiError)) : ok('✓ guardada') + ' (toca “Probar conexión” para una prueba real)';
-      const c = !s.cloudflare ? bad('✗ opcional: pega Account ID y token abajo para la imagen gratis') : s.cfTest === 'ok' ? ok('✓ token válido') : s.cfTest === 'error' ? bad('✗ ' + esc(s.cfError)) : ok('✓ guardada') + ' (toca “Probar conexión” para verificarla)';
-      lines.push(`<div><b>Hoja:</b> ${esc(s.hoja)}</div>`, `<div><b>Gemini (análisis gratis):</b> ${g}</div>`, `<div><b>Cloudflare (imagen gratis):</b> ${c}</div>`, `<div><b>Horario:</b> ${esc(s.config.slots[0])} a ${esc(C.HORA_FIN)}:00 · ${s.config.slots.length} citas por día</div>`);
-    } catch (e) { lines.push(`<div style="color:#ff9aa6">✗ ${esc(e.message)}</div>`); }
-  } else {
-    const has = !!localStorage.getItem('jf_key');
-    let g = has ? ok('✓ guardada en este dispositivo') : bad('✗ sin key: pégala abajo y toca Guardar');
-    if (test && has) { box.innerHTML = lines.join('') + '<div>Probando Gemini…</div>'; try { await gem(textModel(), [{ text: 'Responde solo: ok' }], { maxOutputTokens: 20 }); g = ok('✓ conectada y responde'); } catch (e) { g = bad('✗ ' + esc(e.message)); } }
-    lines.push(`<div><b>Gemini en este dispositivo:</b> ${g}</div>`, '<div>Imagen gratis (Cloudflare) y agenda compartida requieren el servidor de Google.</div>');
-  }
+  const test = !!(ev && ev.type === 'click'), box = $('sysStatus');
+  const ok = t => `<span style="color:#7ef0a8">${t}</span>`, off = t => `<span style="color:var(--muted)">${t}</span>`, bad = t => `<span style="color:#ff9aa6">${t}</span>`;
+  box.innerHTML = `<div>${test ? 'Probando los motores de IA… (hasta 1 minuto)' : 'Comprobando servidor…'}</div>`;
+  if (test) $('sysCheck').disabled = true;
+  const lines = [];
+  try {
+    const s = await api('status', test ? { test: true } : {}, true, AI_TIMEOUT);
+    const eng = (lab, on) => `${lab} ${on ? ok('✓ conectado') : off('— sin conectar')}`;
+    lines.push(`<div><b>Servidor:</b> ${ok('✓ conectado')} · hoja “${esc(s.hoja)}”</div>`,
+      `<div><b>Horario de agenda:</b> ${esc(s.config.slots[0])} a ${esc(String(C.HORA_FIN))}:00 · ${s.config.slots.length} citas por día</div>`,
+      `<div><b>Motores en la nube:</b> ${eng('Gemini', s.gemini)} · ${eng('Cloudflare', s.cloudflare)} · ${eng('Groq', s.groq)} · ${eng('OpenRouter', s.openrouter)}</div>`,
+      `<div><b>Motor local (este dispositivo):</b> ${ok('✓ siempre disponible')}</div>`);
+    if (s.lastText) lines.push(`<div><b>Último análisis en la nube:</b> ${esc(s.lastText)}</div>`);
+    if (s.lastImage) lines.push(`<div><b>Última imagen en la nube:</b> ${esc(s.lastImage)}</div>`);
+    if (s.tests) lines.push(`<div style="margin-top:.5rem"><b>Prueba de motores:</b></div>` + (s.tests.length ? s.tests.map(x => `<div>${esc(x.engine)}: ${x.ok ? ok('✓ responde') : bad('✗ ' + esc(x.error || 'no respondió'))}</div>`).join('') : `<div>${off('No hay motores en la nube conectados; la modelación usa el motor local.')}</div>`));
+    if (arr(s.log).length) lines.push(`<details style="margin-top:.5rem"><summary style="cursor:pointer">Registro técnico (${s.log.length})</summary>${s.log.map(l => `<div>${esc(l)}</div>`).join('')}</details>`);
+  } catch (e) { lines.push(`<div>${bad('✗ ' + esc(e.message))}</div>`); }
+  finally { $('sysCheck').disabled = false; }
   box.innerHTML = lines.join('');
 }
 on($('sysCheck'), 'click', renderStatus);
-on($('keysSaveS'), 'click', async () => {
-  const gemini = $('gemKeyS').value.trim(), cfAccount = $('cfAccS').value.trim(), cfToken = $('cfTokS').value.trim();
-  if (!gemini && !cfAccount && !cfToken) return toast('Pega al menos una clave.', true);
-  $('keysSaveS').disabled = true;
-  try { await api('setKeys', { gemini, cfAccount, cfToken }, true); $('gemKeyS').value = $('cfAccS').value = $('cfTokS').value = ''; toast('Guardado en tu servidor ✓'); await renderStatus({ type: 'click' }); }
-  catch (e) { toast(e.message, true); }
-  finally { $('keysSaveS').disabled = false; }
-});
-on($('keySave'), 'click', () => { localStorage.setItem('jf_key', $('keyIn').value.trim()); localStorage.setItem('jf_txt', $('txtModel').value.trim() || C.MODELO_TEXTO); localStorage.setItem('jf_img', $('imgModel').value.trim() || C.MODELO_IMAGEN_GEMINI); toast('Guardado en este dispositivo ✓'); renderStatus(); });
-on($('bkExport'), 'click', async () => {
-  const data = { app: 'drjavierflores', fecha: new Date().toISOString() }; for (const k of ['patients', 'visits', 'appts', 'blocks']) data[k] = (await KV.get(k)) || [];
-  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: 'application/json' })); a.download = 'respaldo-expedientes-' + mxNow().date + '.json'; document.body.appendChild(a); a.click(); a.remove();
-});
-on($('bkImport'), 'click', () => $('bkFile').click());
-on($('bkFile'), 'change', async e => {
-  const f = e.target.files[0]; if (!f) return; let data;
-  try { data = JSON.parse(await f.text()); } catch (er) { return toast('Archivo de respaldo inválido', true); }
-  if (data.app !== 'drjavierflores') return toast('Archivo de respaldo inválido', true);
-  for (const k of ['patients', 'visits', 'appts', 'blocks']) { const cur = (await KV.get(k)) || [], ids = new Set(cur.map(x => x.id || x.folio)); arr(data[k]).forEach(x => { if (!ids.has(x.id || x.folio)) cur.push(x); }); await KV.set(k, cur); }
-  toast('Respaldo importado ✓');
+on($('cpSave'), 'click', async () => {
+  const cur = $('cpCur').value, n1 = $('cpNew').value, n2 = $('cpNew2').value, err = m => { $('cpErr').textContent = m; };
+  if (!cur || !n1) return err('Completa los tres campos.');
+  if (n1.length < 10) return err('La nueva contraseña debe tener al menos 10 caracteres.');
+  if (n1 !== n2) return err('Las dos contraseñas nuevas no coinciden.');
+  err(''); $('cpSave').disabled = true;
+  try { const r = await api('changePassword', { current: cur, next: n1 }, true); setToken(r.token); toast('Contraseña actualizada ✓'); }
+  catch (e) { err(e.message); }
+  finally { $('cpCur').value = $('cpNew').value = $('cpNew2').value = ''; $('cpSave').disabled = false; }
 });
 
 /* ---------- inicio ---------- */
-if (sessionStorage.getItem('jf_doc') && sessionStorage.getItem('jf_pw')) openPanel();
+try { ['jf_pw', 'jf_doc'].forEach(k => sessionStorage.removeItem(k)); ['jf_key', 'jf_txt', 'jf_img'].forEach(k => localStorage.removeItem(k)); if (window.indexedDB) indexedDB.deleteDatabase('jf_db'); } catch (e) {}   // limpia restos de versiones anteriores
+if (getToken() && SERVER) api('session', {}, true).then(openPanel).catch(() => setToken(''));
 if (location.hash === '#medico') openLogin();
 addEventListener('hashchange', () => { if (location.hash === '#medico') openLogin(); });
-window.JF = { version: '2.0', server: SERVER };
+window.JF = { version: '5.0' };
 })();

@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Dr. Javier Flores | Medicina Estética en Cuautla · Agenda en línea</title>
-<meta name="description" content="Medicina estética en Cuautla, Morelos: toxina botulínica, ácido hialurónico, bioestimuladores, hilos y planes de pérdida de peso. Agenda tu cita en línea.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' data: blob: https://script.google.com https://script.googleusercontent.com; worker-src 'self' blob:; frame-src https://www.google.com https://maps.google.com; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta name="referrer" content="strict-origin-when-cross-origin">
+<title>Dr. Javier Flores | Medicina Estética en Cuautla, Morelos</title>
+<meta name="description" content="Medicina estética en Cuautla, Morelos: toxina botulínica, ácido hialurónico, bioestimuladores, hilos y planes de pérdida de peso. Céd. Prof. 14182373. Agenda por WhatsApp.">
 <meta property="og:title" content="Dr. Javier Flores | Medicina Estética">
 <meta property="og:description" content="Armonización facial natural con criterio médico y modelación con IA. Cuautla, Morelos.">
 <meta property="og:type" content="website">
@@ -92,10 +94,8 @@ section{padding:110px 0;position:relative}
 .item.rec{border-color:rgba(201,164,92,.45);background:linear-gradient(180deg,rgba(122,31,43,.25),var(--ink))}
 .item .tag{position:absolute;top:1rem;right:1rem;font-family:var(--mono);font-size:.6rem;letter-spacing:.15em;padding:.25rem .55rem;border-radius:6px;background:var(--gold);color:var(--ink)}
 .item b{font-weight:600;font-size:1.02rem;padding-right:96px}
+.item .ask{margin-top:.6rem;padding-top:.8rem;border-top:1px dashed var(--line);font-family:var(--mono);font-size:.66rem;letter-spacing:.12em;color:var(--gold)}
 .item span.d{color:var(--muted);font-size:.88rem;flex:1}
-.price{display:flex;align-items:baseline;gap:.6rem;margin-top:.6rem;padding-top:.8rem;border-top:1px dashed var(--line)}
-.price strong{font-family:var(--serif);font-size:1.8rem;color:var(--gold-2);font-weight:500}
-.price small{font-family:var(--mono);font-size:.66rem;color:var(--muted);letter-spacing:.12em}
 .fine{font-size:.8rem;color:var(--muted);margin-top:1rem;max-width:760px}
 .ai{background:radial-gradient(70% 60% at 50% 0%,rgba(201,164,92,.1),transparent 70%),var(--ink-2);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
 .ai-public{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
@@ -326,20 +326,23 @@ body.doctor{overflow:hidden}
 .kv div{padding:.7rem;border:1px solid var(--line);border-radius:10px;background:var(--ink-3)}
 .kv small{display:block;color:var(--muted);font-size:.7rem;font-family:var(--mono);letter-spacing:.08em}
 .kv b{font-family:var(--serif);font-size:1.3rem;color:var(--gold-2);font-weight:500}
-.visit{border:1px solid var(--line);border-radius:14px;background:var(--ink-2);padding:1rem;margin-bottom:.7rem}
-.visit .imgs{display:flex;gap:.6rem;margin-top:.6rem;flex-wrap:wrap}
-.visit .imgs img{width:140px;border-radius:10px;border:1px solid var(--line)}
-#printArea{display:none}
-@media print{
-  body *{visibility:hidden}
-  #printArea,#printArea *{visibility:visible}
-  #printArea{display:block;position:absolute;left:0;top:0;width:100%;color:#111;background:#fff;font-family:Georgia,serif;padding:20px}
-  #printArea h1{font-size:22px;margin-bottom:4px}
-  #printArea h2{font-size:15px;margin:16px 0 6px;border-bottom:1px solid #999;padding-bottom:3px}
-  #printArea p,#printArea li,#printArea td{font-size:12px;color:#111}
-  #printArea img{max-width:220px;display:inline-block;margin:4px;border:1px solid #ccc}
-  body.doctor #panel{position:static;overflow:visible}
-}
+
+/* ===== v5: video principal, credenciales ===== */
+.hero-video{position:relative;border-radius:24px;overflow:hidden;aspect-ratio:16/9;background:#fff;box-shadow:var(--glow);border:1px solid var(--line)}
+.hero-video video{width:100%;height:100%;object-fit:contain;background:#fff}
+.sound-btn{position:absolute;top:12px;right:12px;z-index:3;border:1px solid rgba(13,11,12,.18);background:rgba(255,255,255,.92);color:#0d0b0c;border-radius:999px;padding:.45rem .85rem;font-family:var(--sans);font-size:.76rem;font-weight:600;cursor:pointer}
+.hero-in{grid-template-columns:1fr 1fr}
+@media(max-width:900px){.hero{padding-top:96px}.hero-in{grid-template-columns:1fr}.hero-video{order:-1}}
+.cred{display:grid;grid-template-columns:.8fr 1.2fr;gap:4rem;align-items:center}
+.cred-photo{position:relative;border-radius:28px;overflow:hidden;aspect-ratio:4/5;box-shadow:var(--glow);max-width:440px}
+.cred-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 20%}
+.cred-list{display:grid;gap:.8rem;margin:1.8rem 0}
+.cred-list div{display:flex;gap:1rem;align-items:baseline;padding:1rem 1.1rem;border:1px solid var(--line);border-radius:14px;background:var(--ink-2)}
+.cred-list small{font-family:var(--mono);font-size:.66rem;letter-spacing:.16em;color:var(--gold);text-transform:uppercase;min-width:132px}
+.cred-list b{font-weight:600;color:var(--ivory)}
+@media(max-width:900px){.cred{grid-template-columns:1fr;gap:2rem}.cred-list div{flex-direction:column;gap:.2rem}}
+.foot-links{display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap}
+input[type=search],input[type=tel],input[type=date],input[type=number]{width:100%;background:var(--ink-3);border:1px solid var(--line);color:var(--ivory);border-radius:10px;padding:.75rem .85rem;font-family:var(--sans);font-size:.9rem}
 </style>
 </head>
 <body>
@@ -347,9 +350,9 @@ body.doctor{overflow:hidden}
   <div class="wrap nav-in">
     <a href="#inicio"><img src="logo-gold.png" alt="Dr. Javier Flores"></a>
     <div class="links" id="links">
-      <a href="#nosotros">Consultorio</a><a href="#servicios">Tratamientos</a><a href="#agenda">Agenda</a><a href="#modelacion">Modelación IA</a><a href="#resultados">Resultados</a><a href="#contacto">Contacto</a>
+      <a href="#doctor">El doctor</a><a href="#nosotros">Consultorio</a><a href="#servicios">Tratamientos</a><a href="#agenda" class="js-agenda">Agenda</a><a href="#modelacion">Modelación IA</a><a href="#contacto">Contacto</a>
     </div>
-    <a class="btn btn-gold nav-cta" href="#agenda">Agendar cita</a>
+    <a class="btn btn-wa nav-cta js-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
     <button class="menu-btn" id="menuBtn" aria-label="Menú">☰</button>
   </div>
 </nav>
@@ -362,22 +365,39 @@ body.doctor{overflow:hidden}
       <h1>La ciencia de<br><span class="it gold">verte natural.</span></h1>
       <p class="lead">Armonización facial, bioestimulación y medicina antienvejecimiento con criterio médico, análisis facial con inteligencia artificial y resultados que respetan tu identidad.</p>
       <div class="hero-ctas">
-        <a class="btn btn-gold" href="#agenda">Agenda tu valoración →</a>
-        <a class="btn btn-ghost" href="#servicios">Ver tratamientos</a>
+        <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">Escríbenos por WhatsApp →</a>
       </div>
       <div class="stats">
-        <div><b>25+</b><span>Protocolos</span></div>
-        <div><b>IA</b><span>Modelación facial</span></div>
-        <div><b>100%</b><span>Atención médica</span></div>
+        <div><b>14182373</b><span>Cédula profesional</span></div>
+        <div><b>IPN</b><span>Formación</span></div>
+        <div><b>ISIENA</b><span>Formación</span></div>
       </div>
     </div>
-    <div class="hero-media reveal">
-      <div class="scan"></div>
-      <img src="dr-javier-flores.jpg" alt="Dr. Javier Flores, médico cirujano">
-      <div class="badge-float"><span><span class="dot"></span>Dr. Javier Flores · Céd. 14182373</span><span class="eyebrow" style="font-size:.6rem">Médico cirujano</span></div>
+    <div class="hero-video reveal">
+      <video id="heroVideo" src="presentacion.mp4" poster="video-poster.jpg" muted playsinline preload="metadata" controls aria-label="Presentación del Dr. Javier Flores"></video>
+      <button class="sound-btn" id="heroSound" type="button">🔊 Activar sonido</button>
     </div>
   </div>
 </header>
+
+<section id="doctor" style="background:var(--ink-2);border-top:1px solid var(--line)">
+  <div class="wrap cred">
+    <div class="cred-photo reveal"><img src="dr-javier-flores.jpg" alt="Dr. Javier Flores, médico cirujano" loading="lazy"></div>
+    <div class="reveal">
+      <span class="eyebrow">Credenciales</span>
+      <h2 style="margin:1rem 0 .4rem">Dr. Javier <span class="it gold">Flores</span></h2>
+      <p style="color:var(--ivory-2)">Médico cirujano · Medicina estética y antienvejecimiento</p>
+      <div class="cred-list">
+        <div><small>Cédula profesional</small><b>14182373</b></div>
+        <div><small>Formación</small><b>IPN · ISIENA</b></div>
+        <div><small>Consultorio</small><b>Av. Insurgentes #151 LB, Col. Emiliano Zapata, Cuautla, Morelos</b></div>
+        <div><small>Horario</small><b>Lunes a sábado · 9:00 a 16:00 h · Domingo cerrado</b></div>
+        <div><small>WhatsApp</small><b class="js-tel-txt">56 4010 0596</b></div>
+      </div>
+      <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">Escríbenos por WhatsApp →</a>
+    </div>
+  </div>
+</section>
 
 <section id="nosotros">
   <div class="wrap about">
@@ -385,9 +405,9 @@ body.doctor{overflow:hidden}
     <div class="reveal">
       <span class="eyebrow">El consultorio</span>
       <h2 style="margin:1rem 0 1.2rem">Precisión médica,<br><span class="it gold">estética sin exceso.</span></h2>
-      <p style="color:var(--ivory-2)">Cada tratamiento comienza con una valoración médica completa: historia clínica, análisis de proporciones, calidad de piel y expectativas. Diseñamos un plan personalizado y te mostramos, con modelación por inteligencia artificial, una aproximación de tu resultado.</p>
+      <p style="color:var(--ivory-2)">Cada tratamiento comienza con una valoración médica completa: análisis de proporciones, calidad de piel y expectativas. Diseñamos un plan personalizado y te mostramos, con modelación por inteligencia artificial, una aproximación de tu resultado.</p>
       <div class="pillars">
-        <div class="pillar"><i>01</i><div><b>Valoración médica</b><span>Historia clínica, análisis facial y consentimiento informado.</span></div></div>
+        <div class="pillar"><i>01</i><div><b>Valoración médica</b><span>Análisis facial, expectativas y consentimiento informado.</span></div></div>
         <div class="pillar"><i>02</i><div><b>Productos originales</b><span>Biomédicos de grado médico con trazabilidad.</span></div></div>
         <div class="pillar"><i>03</i><div><b>Seguimiento</b><span>Guía de cuidados post-tratamiento y revisión de resultados.</span></div></div>
       </div>
@@ -398,21 +418,21 @@ body.doctor{overflow:hidden}
 <section id="servicios" style="background:var(--ink-2);border-top:1px solid var(--line)">
   <div class="wrap">
     <div class="sec-head reveal">
-      <div><span class="eyebrow">Tratamientos & inversión</span><h2 style="margin-top:1rem">Menú de <span class="it gold">servicios</span></h2></div>
-      <p>Precios en MXN, sujetos a valoración médica previa. El costo de biomédicos está integrado salvo se especifique.</p>
+      <div><span class="eyebrow">Tratamientos</span><h2 style="margin-top:1rem">Menú de <span class="it gold">servicios</span></h2></div>
+      <p>Cada plan se define de forma personalizada en tu valoración médica.</p>
     </div>
     <div class="tabs reveal" id="tabs"></div>
     <div id="cats"></div>
-    <p class="fine">Todo procedimiento incluye consentimiento informado y guía de cuidados post-tratamiento. Vigencia de precios: consultar con el consultorio.</p>
+    <p class="fine">Todo procedimiento incluye valoración médica, consentimiento informado y guía de cuidados post-tratamiento.</p>
   </div>
 </section>
 
 <section id="agenda">
   <div class="wrap agenda">
     <div class="reveal">
-      <span class="eyebrow">Agenda en línea</span>
-      <h2 style="margin:1rem 0 1.2rem">Reserva tu cita<br><span class="it gold">en 4 pasos.</span></h2>
-      <p style="color:var(--ivory-2);max-width:460px">Elige tu procedimiento, el día y la hora disponibles. Atendemos de <b>lunes a sábado de 8:00 a 18:00 h</b>.</p>
+      <span class="eyebrow">Agenda</span>
+      <h2 style="margin:1rem 0 1.2rem">Reserva tu cita<br><span class="it gold">por WhatsApp.</span></h2>
+      <p style="color:var(--ivory-2);max-width:460px">Elige tu procedimiento, el día y la hora disponibles. Atendemos de <b>lunes a sábado de 9:00 a 16:00 h</b>. Domingo cerrado.</p>
       <div class="notice" style="max-width:460px"><strong>Importante:</strong> para finalizar su proceso de cita, se le redirigirá al chat de WhatsApp para que envíe los datos de su cita. <strong>Si no envía el mensaje, la cita no quedará completamente agendada.</strong></div>
     </div>
     <div class="bk-card reveal" id="booking">
@@ -484,38 +504,21 @@ body.doctor{overflow:hidden}
       <div class="reveal">
         <span class="eyebrow">Tecnología · Modelación con IA</span>
         <h2 style="margin:1rem 0 1.2rem">Visualiza tu resultado<br><span class="it gold">antes del tratamiento.</span></h2>
-        <p style="color:var(--ivory-2);max-width:500px">Durante tu consulta, el Dr. Javier Flores analiza tu rostro con inteligencia artificial: proporciones, simetría, calidad de piel y zonas anatómicas de seguridad. Después genera una modelación aproximada del resultado y un plan personalizado.</p>
+        <p style="color:var(--ivory-2);max-width:500px">Durante tu consulta, el Dr. Javier Flores analiza tu rostro con inteligencia artificial: proporciones, simetría y zonas anatómicas de seguridad. Después genera una modelación aproximada del resultado y un plan personalizado.</p>
         <div class="steps" style="margin-top:2rem">
-          <div class="step"><em>01</em><div><b>Historia clínica</b><br><span style="color:var(--muted);font-size:.9rem">Antecedentes, alergias y expectativas.</span></div></div>
-          <div class="step"><em>02</em><div><b>Análisis facial</b><br><span style="color:var(--muted);font-size:.9rem">Tercios, quintos, perfil y piel.</span></div></div>
-          <div class="step"><em>03</em><div><b>Modelación + plan</b><br><span style="color:var(--muted);font-size:.9rem">Antes/después aproximado y costos.</span></div></div>
+          <div class="step"><em>01</em><div><b>Valoración médica</b><br><span style="color:var(--muted);font-size:.9rem">Objetivos y expectativas.</span></div></div>
+          <div class="step"><em>02</em><div><b>Análisis facial</b><br><span style="color:var(--muted);font-size:.9rem">Tercios, quintos, simetría y piel.</span></div></div>
+          <div class="step"><em>03</em><div><b>Modelación + plan</b><br><span style="color:var(--muted);font-size:.9rem">Antes/después aproximado y protocolo sugerido.</span></div></div>
         </div>
       </div>
       <div class="ai-card reveal">
         <span class="eyebrow">Exclusivo en consulta</span>
-        <h3>Para modelaciones, agenda una cita</h3>
-        <a class="phone js-tel" href="tel:5640100596">56 4010 0596</a>
+        <h3>Para tu modelación, agenda una valoración</h3>
         <div class="row">
-          <a class="btn btn-gold" href="#agenda">Agendar cita</a>
-          <a class="btn btn-ghost js-ig" href="#" target="_blank" rel="noopener">Instagram</a>
+          <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">Escríbenos por WhatsApp →</a>
         </div>
         <div class="disclaimer">La modelación con IA es una aproximación ilustrativa y no asegura el resultado exacto. Cada organismo responde de forma distinta; el resultado final depende de la valoración médica, la anatomía y los cuidados de cada paciente.</div>
       </div>
-    </div>
-  </div>
-</section>
-
-<section id="resultados">
-  <div class="wrap results">
-    <div class="vid reveal"><video src="tratamiento.mp4" poster="video-poster.jpg" autoplay muted loop playsinline controls></video></div>
-    <div class="reveal">
-      <span class="eyebrow">Resultados reales</span>
-      <h2 style="margin:1rem 0 1.2rem">Tratamientos realizados<br><span class="it gold">en consultorio.</span></h2>
-      <p style="color:var(--ivory-2);max-width:520px">Conoce más casos, procedimientos y antes/después en nuestro Instagram oficial.</p>
-      <a class="ig-card js-ig" href="#" target="_blank" rel="noopener">
-        <span class="ig-ico"><svg viewBox="0 0 24 24"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 8.2a3.2 3.2 0 1 1 0-6.4 3.2 3.2 0 0 1 0 6.4zM17.3 5.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM21.9 7.1c-.1-1.6-.4-3-1.6-4.2S17.6 1.3 16 1.2C14.3 1.1 9.7 1.1 8 1.2 6.4 1.3 5 1.6 3.8 2.8S2.2 5.5 2.1 7.1C2 8.8 2 13.4 2.1 15.1c.1 1.6.4 3 1.6 4.2s2.6 1.5 4.2 1.6c1.7.1 6.3.1 8 0 1.6-.1 3-.4 4.2-1.6s1.5-2.6 1.6-4.2c.1-1.7.1-6.3 0-8zm-2.1 9.8a3.3 3.3 0 0 1-1.8 1.8c-1.3.5-4.3.4-5.7.4s-4.4.1-5.7-.4a3.3 3.3 0 0 1-1.8-1.8c-.5-1.3-.4-4.3-.4-5.7s-.1-4.4.4-5.7a3.3 3.3 0 0 1 1.8-1.8C7.9 3.2 10.9 3.3 12.3 3.3s4.4-.1 5.7.4a3.3 3.3 0 0 1 1.8 1.8c.5 1.3.4 4.3.4 5.7s.1 4.4-.4 5.7z"/></svg></span>
-        <span><b class="js-ig-user">@dr_javierflores</b><br><span class="hint">Ver casos y antes/después en Instagram →</span></span>
-      </a>
     </div>
   </div>
 </section>
@@ -525,20 +528,19 @@ body.doctor{overflow:hidden}
     <div class="sec-head reveal"><div><span class="eyebrow">Contacto</span><h2 style="margin-top:1rem">Agenda tu <span class="it gold">valoración</span></h2></div></div>
     <div class="contact">
       <div class="c-card reveal">
-        <span class="eyebrow">Teléfono & WhatsApp</span>
-        <a class="big js-tel" href="tel:5640100596">56 4010 0596</a>
+        <span class="eyebrow">WhatsApp</span>
+        <a class="big js-wa js-tel-txt" href="#" target="_blank" rel="noopener">56 4010 0596</a>
         <span class="eyebrow">Horario</span>
-        <p style="margin:.5rem 0 1.2rem;color:var(--ivory-2)">Lunes a sábado · 8:00 a 18:00 h</p>
+        <p style="margin:.5rem 0 1.2rem;color:var(--ivory-2)">Lunes a sábado · 9:00 a 16:00 h<br>Domingo · cerrado</p>
         <span class="eyebrow">Dirección</span>
-        <p style="margin:.5rem 0 1.5rem;color:var(--ivory-2)">Av. Insurgentes #151 LB, Col. Emiliano Zapata, Cuautla, Morelos</p>
+        <p style="margin:.5rem 0 1.2rem;color:var(--ivory-2)">Av. Insurgentes #151 LB, Col. Emiliano Zapata, Cuautla, Morelos · <a href="https://maps.google.com/?q=Av.+Insurgentes+151,+Emiliano+Zapata,+Cuautla,+Morelos" target="_blank" rel="noopener" style="color:var(--gold-2);text-decoration:underline">cómo llegar</a></p>
+        <span class="eyebrow">Credenciales</span>
+        <p style="margin:.5rem 0 1.5rem;color:var(--ivory-2)">Céd. Prof. 14182373 · IPN · ISIENA</p>
         <div class="row">
-          <a class="btn btn-gold" href="#agenda">Agendar en línea</a>
-          <a class="btn btn-ghost js-wa" href="#" target="_blank" rel="noopener">WhatsApp</a>
-          <a class="btn btn-ghost js-ig" href="#" target="_blank" rel="noopener">Instagram</a>
-          <a class="btn btn-ghost" href="https://maps.google.com/?q=Av.+Insurgentes+151,+Emiliano+Zapata,+Cuautla,+Morelos" target="_blank" rel="noopener">Cómo llegar</a>
+          <a class="btn btn-wa js-wa" href="#" target="_blank" rel="noopener">Escríbenos por WhatsApp →</a>
         </div>
       </div>
-      <div class="map reveal"><iframe loading="lazy" title="Mapa" src="https://maps.google.com/maps?q=Av.%20Insurgentes%20151%2C%20Emiliano%20Zapata%2C%20Cuautla%2C%20Morelos&z=15&output=embed"></iframe></div>
+      <div class="map reveal"><iframe loading="lazy" title="Mapa" referrerpolicy="no-referrer" src="https://maps.google.com/maps?q=Av.%20Insurgentes%20151%2C%20Emiliano%20Zapata%2C%20Cuautla%2C%20Morelos&z=15&output=embed"></iframe></div>
     </div>
   </div>
 </section>
@@ -546,7 +548,7 @@ body.doctor{overflow:hidden}
 <footer>
   <div class="wrap foot">
     <img src="logo-gold.png" alt="Dr. Javier Flores">
-    <div>Dr. Javier Flores — Médico Cirujano · Céd. 14182373<br>Medicina Estética y Antienvejecimiento · © <span id="yr"></span></div>
+    <div>Dr. Javier Flores — Médico Cirujano · Céd. Prof. 14182373 · IPN · ISIENA<br>Medicina Estética y Antienvejecimiento · Av. Insurgentes #151 LB, Col. Emiliano Zapata, Cuautla, Morelos<br>Lunes a sábado 9:00–16:00 h · Domingo cerrado · © <span id="yr"></span></div>
     <button class="doc-link" id="docLink" type="button">ACCESO MÉDICO</button>
   </div>
 </footer>
@@ -557,10 +559,12 @@ body.doctor{overflow:hidden}
 <div class="modal" id="mLogin"><div class="box">
   <span class="eyebrow">Acceso restringido</span>
   <h3>Panel médico</h3>
-  <p style="color:var(--muted);font-size:.88rem">Agenda, expedientes y modelación con IA. Solo para el Dr. Javier Flores.</p>
+  <p style="color:var(--muted);font-size:.88rem">Agenda y modelación con IA. Solo para el Dr. Javier Flores.</p>
+  <label for="us">Usuario</label>
+  <input type="text" id="us" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120">
   <label for="pw">Contraseña</label>
-  <input type="password" id="pw" placeholder="••••••••" autocomplete="current-password">
-  <div class="err" id="pwErr"></div>
+  <input type="password" id="pw" placeholder="••••••••••" autocomplete="current-password" maxlength="200">
+  <div class="err" id="pwErr" role="alert"></div>
   <div class="row"><button class="btn btn-gold" id="pwGo" type="button">Entrar</button><button class="btn btn-ghost" id="pwCancel" type="button">Cancelar</button></div>
 </div></div>
 
@@ -574,14 +578,12 @@ body.doctor{overflow:hidden}
       </div>
       <div class="p-tabs" id="pTabs">
         <button class="on" data-v="vAgenda" type="button">📅 Agenda</button>
-        <button data-v="vPacientes" type="button">🗂 Pacientes</button>
         <button data-v="vModel" type="button">✦ Modelación IA</button>
         <button data-v="vAjustes" type="button">⚙ Ajustes</button>
       </div>
     </div>
   </div>
   <div class="wrap p-body">
-    <div id="modeBanner"></div>
 
     <!-- AGENDA -->
     <div class="p-view on" id="vAgenda">
@@ -617,43 +619,15 @@ body.doctor{overflow:hidden}
       </div>
     </div>
 
-    <!-- PACIENTES -->
-    <div class="p-view" id="vPacientes">
-      <div class="p-h"><div><span class="eyebrow">Expedientes</span><h2>Pacientes</h2></div><button class="btn btn-gold btn-sm" id="ptNew" type="button">+ Nuevo paciente</button></div>
-      <div id="ptListView">
-        <input type="search" id="ptSearch" placeholder="Buscar por nombre o teléfono…">
-        <div id="ptList" style="margin-top:1rem"></div>
-      </div>
-      <div id="ptDetail" style="display:none"></div>
-    </div>
-
     <!-- MODELACIÓN -->
     <div class="p-view" id="vModel">
-      <div class="p-h"><div><span class="eyebrow">Estudio privado</span><h2>Modelación <span class="it gold">IA</span></h2></div></div>
+      <div class="p-h"><div><span class="eyebrow">Estudio privado</span><h2>Modelación <span class="it gold">IA</span></h2></div><button class="btn btn-ghost btn-sm" id="wzReset" type="button">＋ Nueva modelación</button></div>
       <div class="wz-steps" id="wzSteps">
-        <button class="on" data-w="1" type="button">1 · PACIENTE</button><button data-w="2" type="button">2 · FOTOS</button><button data-w="3" type="button">3 · PROCEDIMIENTO</button><button data-w="4" type="button">4 · RESULTADOS</button>
+        <button class="on" data-w="2" type="button">1 · FOTOS</button><button data-w="3" type="button">2 · PROCEDIMIENTO</button><button data-w="4" type="button">3 · RESULTADOS</button>
       </div>
 
-      <div class="wz on" id="wz1">
-        <div class="grid2">
-          <div class="panel">
-            <h4>Paciente existente (sin encuesta)</h4>
-            <p class="hint">Si ya tiene una modelación o expediente, búscalo por nombre.</p>
-            <input type="search" id="wzSearch" placeholder="Nombre del paciente…" style="margin-top:.8rem">
-            <div id="wzResults" style="margin-top:.8rem"></div>
-          </div>
-          <div class="panel">
-            <h4>Paciente nuevo · encuesta clínica</h4>
-            <p class="hint">Antecedentes, alergias, medicamentos, piel y expectativas. Mejora la precisión del análisis y detecta contraindicaciones.</p>
-            <div class="row"><button class="btn btn-gold" id="wzNew" type="button">Iniciar encuesta</button><button class="btn btn-ghost" id="wzQuick" type="button">Solo nombre (rápido)</button></div>
-          </div>
-        </div>
-        <div id="wzSurvey" style="display:none;margin-top:1.2rem"></div>
-      </div>
-
-      <div class="wz" id="wz2">
-        <div class="pt-chip js-cur"></div>
-        <div class="photos">
+      <div class="wz on" id="wz2">
+                <div class="photos">
           <div class="ph"><h4 style="font-family:var(--mono);font-size:.7rem;letter-spacing:.18em;color:var(--gold)">FRONTAL · obligatoria</h4><div class="prev" data-ph="frontal">⬆ Subir foto o video</div></div>
           <div class="ph"><h4 style="font-family:var(--mono);font-size:.7rem;letter-spacing:.18em;color:var(--gold)">PERFIL LATERAL · ángulos</h4><div class="prev" data-ph="perfil">⬆ Subir foto o video</div></div>
           <div class="ph"><h4 style="font-family:var(--mono);font-size:.7rem;letter-spacing:.18em;color:var(--gold)">OBLICUA 3/4 · opcional</h4><div class="prev" data-ph="oblicua">⬆ Subir foto o video</div></div>
@@ -665,37 +639,29 @@ body.doctor{overflow:hidden}
           <div class="row"><button class="btn btn-gold btn-sm" id="grab" type="button">📸 Usar este cuadro</button><button class="btn btn-ghost btn-sm" id="grabCancel" type="button">Cancelar</button></div>
         </div>
         <p class="hint" style="margin-top:1rem">Consejo: luz frontal uniforme, sin maquillaje, cabello recogido, expresión neutra. El perfil permite evaluar ángulos faciales y línea E de Ricketts.</p>
-        <div class="row"><button class="btn btn-ghost" data-wgo="1" type="button">← Paciente</button><button class="btn btn-gold" id="wz2Next" type="button">Continuar →</button></div>
+        <div class="row"><button class="btn btn-gold" id="wz2Next" type="button">Continuar →</button></div>
       </div>
 
       <div class="wz" id="wz3">
-        <div class="pt-chip js-cur"></div>
         <div class="grid2">
           <div class="panel">
             <h4>Procedimiento planeado</h4>
-            <label>Tratamiento</label><select id="treat"></select>
+            <label for="treat">Tratamiento</label><select id="treat"></select>
             <label>Expectativa del resultado</label>
             <div class="seg" id="intensity"><button data-v="sutil" type="button">Sutil</button><button data-v="moderado" class="on" type="button">Moderado</button><button data-v="marcado" type="button">Marcado</button></div>
             <div class="grid2">
-              <div><label>Marca del producto</label><input type="text" id="brand" list="brands" placeholder="Ej. Juvéderm Volux"></div>
-              <div><label>Cantidad</label><div style="display:flex;gap:.4rem"><input type="number" id="qty" min="0" step="0.1" placeholder="1"><select id="unit" style="max-width:110px"><option>ml</option><option>U</option><option>viales</option><option>jeringas</option><option>hilos</option><option>sesiones</option></select></div></div>
+              <div><label for="brand">Marca del producto</label><input type="text" id="brand" list="brands" placeholder="Ej. Juvéderm Volux" maxlength="80"></div>
+              <div><label for="qty">Cantidad</label><div style="display:flex;gap:.4rem"><input type="number" id="qty" min="0" step="0.1" placeholder="1"><select id="unit" style="max-width:110px"><option>ml</option><option>U</option><option>viales</option><option>jeringas</option><option>hilos</option><option>sesiones</option></select></div></div>
             </div>
             <datalist id="brands"><option>Botox® (Allergan)</option><option>Dysport®</option><option>Xeomin®</option><option>Juvéderm® Voluma</option><option>Juvéderm® Volux</option><option>Juvéderm® Volbella</option><option>Juvéderm® Ultra</option><option>Restylane® Lyft</option><option>Restylane® Kysse</option><option>Belotero®</option><option>Stylage®</option><option>Teosyal®</option><option>Saypha®</option><option>Neuramis®</option><option>Sculptra®</option><option>Radiesse®</option><option>Profhilo®</option><option>Hilos PDO</option></datalist>
-            <label>Zonas / técnica (opcional)</label><input type="text" id="zones" placeholder="Ej. cánula 22G, pómulo lateral bilateral">
-            <label>Notas clínicas (opcional)</label><textarea id="notes" rows="2" placeholder="Ej. conservar asimetría leve, paciente prefiere naturalidad…"></textarea>
+            <label for="zones">Zonas / técnica (opcional)</label><input type="text" id="zones" placeholder="Ej. cánula 22G, pómulo lateral bilateral" maxlength="200">
+            <label for="notes">Indicaciones para la modelación (opcional)</label><textarea id="notes" rows="2" maxlength="400" placeholder="Ej. conservar asimetría leve, resultado muy natural…"></textarea>
           </div>
           <div class="panel">
-            <h4>Alertas clínicas automáticas</h4>
-            <p class="hint">Calculadas con la encuesta del paciente (no dependen de la IA).</p>
-            <div class="alerts" id="alerts"></div>
-            <h4 style="margin-top:1.4rem">Motor de imagen</h4>
-            <select id="engine">
-              <option value="auto">Automático (recomendado)</option>
-              <option value="cf">Cloudflare FLUX — gratis</option>
-              <option value="gemini">Google Gemini imagen — requiere facturación</option>
-              <option value="local">Simulación local básica (sin internet)</option>
-            </select>
-            <p class="hint" style="margin-top:.4rem">El análisis clínico siempre usa Gemini (gratis).</p>
+            <h4>Privacidad</h4>
+            <p class="hint">Las fotos se usan únicamente para generar esta modelación. No se guardan en la página, en GitHub ni en el servidor: al cerrar o iniciar una nueva modelación se descartan.</p>
+            <h4 style="margin-top:1.4rem">Cómo se genera</h4>
+            <p class="hint">La modelación usa varios motores de inteligencia artificial en cadena y elige automáticamente el que esté disponible. Las medidas de tercios, quintos y simetría se calculan sobre el rostro detectado en la foto frontal.</p>
           </div>
         </div>
         <div class="row"><button class="btn btn-ghost" data-wgo="2" type="button">← Fotos</button><button class="btn btn-ghost" id="runAna" type="button">Solo análisis</button><button class="btn btn-gold" id="run" type="button">✦ Analizar y generar modelación</button></div>
@@ -703,8 +669,7 @@ body.doctor{overflow:hidden}
       </div>
 
       <div class="wz" id="wz4">
-        <div class="pt-chip js-cur"></div>
-        <div class="grid2">
+                <div class="grid2">
           <div class="panel">
             <h4>Antes / Modelación</h4>
             <div class="compare" id="compare">
@@ -717,8 +682,7 @@ body.doctor{overflow:hidden}
               <input type="range" id="slider" min="0" max="100" value="50" style="display:none" aria-label="Comparar">
               <div class="loader" id="loader"><div><div class="spin"></div><span id="loadtxt">Analizando…</span></div></div>
             </div>
-            <p class="hint" id="engineUsed" style="margin-top:.5rem"></p>
-            <div class="disclaimer">La modelación es una aproximación generada por IA con fines ilustrativos y no asegura el resultado exacto del tratamiento.</div>
+                        <div class="disclaimer">La modelación es una aproximación generada por IA con fines ilustrativos y no asegura el resultado exacto del tratamiento.</div>
             <div class="row"><button class="btn btn-ghost btn-sm" id="dl" type="button">⬇ Descargar comparativo</button><button class="btn btn-ghost btn-sm" id="regen" type="button">↻ Otra modelación</button></div>
           </div>
           <div class="panel">
@@ -740,12 +704,12 @@ body.doctor{overflow:hidden}
           </div>
         </div>
         <div class="grid2" style="margin-top:1.2rem">
-          <div class="panel rep"><h4>Impresión diagnóstica IA</h4><div id="report"><p class="hint">Aparecerá después del análisis.</p></div></div>
-          <div class="panel"><h4>Protocolo y plan de inversión</h4><div id="sugs"><p class="hint">Aparecerá después del análisis.</p></div>
-            <div class="row"><button class="btn btn-gold" id="saveVisit" type="button">💾 Guardar en historia clínica</button><button class="btn btn-ghost" id="printVisit" type="button">🖨 Imprimir</button></div>
+          <div class="panel rep"><h4>Análisis facial IA</h4><div id="report"><p class="hint">Aparecerá después del análisis.</p></div></div>
+          <div class="panel"><h4>Protocolo sugerido</h4><div id="sugs"><p class="hint">Aparecerá después del análisis.</p></div>
           </div>
         </div>
       </div>
+    </div>
     </div>
 
     <!-- AJUSTES -->
@@ -755,40 +719,26 @@ body.doctor{overflow:hidden}
         <div class="panel">
           <h4>Estado del sistema</h4>
           <div id="sysStatus" class="ratios" style="font-size:.84rem"></div>
-          <div class="row"><button class="btn btn-ghost btn-sm" id="sysCheck" type="button">Probar conexión (prueba real)</button></div>
-        </div>
-        <div class="panel" id="localKeys">
-          <h4>Conectar la IA en 2 minutos (gratis)</h4>
-          <p class="hint">1) Entra a <b>aistudio.google.com/apikey</b> con tu cuenta de Google. 2) Toca <b>Create API key</b> y copia la clave (empieza con AIza). 3) Pégala aquí y toca Guardar. Queda guardada solo en este dispositivo.</p>
-          <label>Gemini API key</label><input type="password" id="keyIn" placeholder="AIza…" autocomplete="off">
-          <details style="margin-top:.8rem"><summary class="hint" style="cursor:pointer">Opciones avanzadas</summary>
-            <label>Modelo de análisis</label><input type="text" id="txtModel">
-            <label>Modelo de imagen Gemini (de pago)</label><input type="text" id="imgModel">
-          </details>
-          <div class="row"><button class="btn btn-gold btn-sm" id="keySave" type="button">Guardar</button></div>
-        </div>
-        <div class="panel" id="serverKeys" style="display:none">
-          <h4>Conectar la IA (gratis)</h4>
-          <p class="hint">Pega tus claves aquí, una sola vez. Se guardan en tu servidor de Google (nunca en GitHub) y no se vuelven a mostrar. Déjalas vacías para no cambiarlas.</p>
-          <label>Gemini API key (análisis) · aistudio.google.com/apikey</label><input type="password" id="gemKeyS" placeholder="AIza…" autocomplete="off">
-          <label>Cloudflare Account ID (imagen antes/después, opcional)</label><input type="text" id="cfAccS" placeholder="32 letras y números" autocomplete="off">
-          <label>Cloudflare API token (imagen, opcional)</label><input type="password" id="cfTokS" placeholder="Token de Workers AI" autocomplete="off">
-          <div class="row"><button class="btn btn-gold btn-sm" id="keysSaveS" type="button">Guardar en mi servidor y probar</button></div>
+          <div class="row"><button class="btn btn-ghost btn-sm" id="sysCheck" type="button">Probar motores de IA</button></div>
         </div>
         <div class="panel">
-          <h4>Respaldo</h4>
-          <p class="hint">Descarga una copia de los expedientes guardados en este dispositivo (modo sin servidor). Con servidor, tus datos ya están en tu Google Sheets y Drive.</p>
-          <div class="row"><button class="btn btn-ghost btn-sm" id="bkExport" type="button">⬇ Exportar</button><button class="btn btn-ghost btn-sm" id="bkImport" type="button">⬆ Importar</button><input type="file" id="bkFile" accept="application/json" hidden></div>
+          <h4>Cambiar contraseña</h4>
+          <p class="hint">Mínimo 10 caracteres. Al cambiarla se cierran las sesiones abiertas en otros dispositivos.</p>
+          <label for="cpCur">Contraseña actual</label><input type="password" id="cpCur" autocomplete="current-password" maxlength="200">
+          <label for="cpNew">Nueva contraseña</label><input type="password" id="cpNew" autocomplete="new-password" maxlength="200">
+          <label for="cpNew2">Repite la nueva contraseña</label><input type="password" id="cpNew2" autocomplete="new-password" maxlength="200">
+          <p class="err" id="cpErr" role="alert"></p>
+          <div class="row"><button class="btn btn-gold btn-sm" id="cpSave" type="button">Cambiar contraseña</button></div>
         </div>
       </div>
     </div>
   </div>
 </div>
 
-<div id="printArea"></div>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="config.js"></script>
-<script src="app.js"></script>
+<script src="config.js" defer></script>
+<script src="modelacion-local.js" defer></script>
+<script src="app.js" defer></script>
 </body>
 </html>
